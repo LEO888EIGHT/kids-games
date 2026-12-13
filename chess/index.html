@@ -1,0 +1,2926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Royal Chuckles 3D Chess — Kids Chess Adventure</title>
+  <meta name="theme-color" content="#7dd3fc" />
+  <link rel="stylesheet" href="app.css" />
+  <link rel="preload" href="assets/chess-set.glb" as="fetch" crossorigin />
+  <style>
+    @font-face { font-family: 'Fredoka'; font-weight: 500; font-display: swap; src: url(fonts/fredoka-latin-500-normal.woff2) format('woff2'); }
+    @font-face { font-family: 'Fredoka'; font-weight: 600; font-display: swap; src: url(fonts/fredoka-latin-600-normal.woff2) format('woff2'); }
+    @font-face { font-family: 'Fredoka'; font-weight: 700; font-display: swap; src: url(fonts/fredoka-latin-700-normal.woff2) format('woff2'); }
+    @font-face { font-family: 'Nunito'; font-weight: 600; font-display: swap; src: url(fonts/nunito-latin-600-normal.woff2) format('woff2'); }
+    @font-face { font-family: 'Nunito'; font-weight: 700; font-display: swap; src: url(fonts/nunito-latin-700-normal.woff2) format('woff2'); }
+    @font-face { font-family: 'Nunito'; font-weight: 800; font-display: swap; src: url(fonts/nunito-latin-800-normal.woff2) format('woff2'); }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Nunito', sans-serif;
+      background: linear-gradient(180deg, #7dd3fc 0%, #bae6fd 45%, #bbf7d0 85%, #86efac 100%);
+    }
+    h1, h2, h3, .font-fun { font-family: 'Fredoka', cursive, sans-serif; }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Playful 3D-style game buttons */
+    .btn-game {
+      font-family: 'Fredoka', sans-serif;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.22), 0 6px 12px rgba(0, 0, 0, 0.12);
+    }
+    .btn-game:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+    .btn-game:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.22);
+    }
+
+    /* Comic Speech Bubble */
+    .speech-bubble {
+      position: relative;
+      background: #ffffff;
+      border: 4px solid #1e293b;
+      border-radius: 24px;
+      box-shadow: 0 8px 0 rgba(30, 41, 59, 0.25), 0 14px 24px rgba(0,0,0,0.18);
+      animation: popIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .speech-bubble::after {
+      content: '';
+      position: absolute;
+      bottom: -16px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-width: 16px 14px 0 14px;
+      border-style: solid;
+      border-color: #1e293b transparent transparent transparent;
+    }
+    .speech-bubble::before {
+      content: '';
+      position: absolute;
+      bottom: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-width: 13px 11px 0 11px;
+      border-style: solid;
+      border-color: #ffffff transparent transparent transparent;
+      z-index: 2;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.75) translateY(10px); opacity: 0; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
+    @keyframes gentleBounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+    .animate-gentle-bounce { animation: gentleBounce 2s infinite ease-in-out; }
+
+    /* Portrait tablets: lesson card sits under the board, speech bubble below the top bar */
+    @media (orientation: portrait) {
+      #academy-panel { top: auto; bottom: 7.5rem; right: 50%; transform: translateX(50%); width: min(30rem, 94vw); }
+      #speech-container { top: 8.5rem; }
+    }
+
+    /* Custom scrollbar for drawers */
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(0,0,0,0.05); border-radius: 8px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(100,116,139,0.4); border-radius: 8px; }
+  </style>
+</head>
+<body>
+
+  <!-- 3D Scene Container -->
+  <div id="canvas-container"></div>
+
+  <!-- TOP HUD BAR -->
+  <header class="fixed top-0 left-0 right-0 z-20 pointer-events-none p-2 sm:p-3 flex flex-wrap items-start justify-between gap-2">
+    <!-- Left: Brand & Mode Switcher -->
+    <div class="pointer-events-auto flex flex-wrap items-center gap-2 bg-white/90 backdrop-blur-md border-2 border-amber-300 rounded-2xl px-3 py-2 shadow-lg">
+      <div class="flex items-center gap-2 pr-2 border-r border-amber-200">
+        <a href="../" title="All games" aria-label="All games" class="btn-game w-9 h-9 rounded-xl bg-amber-100 flex items-center justify-center text-xl no-underline">🏠</a>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-800 leading-tight">Royal Chuckles</h1>
+          <p class="text-[11px] font-bold text-amber-600 leading-tight">3D Kids Chess</p>
+        </div>
+      </div>
+
+      <!-- Mode Buttons -->
+      <div class="flex items-center gap-1.5">
+        <button id="btn-mode-bot" onclick="GameApp.setMode('bot')" class="btn-game px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-500 text-white">🤖 vs Bot</button>
+        <button id="btn-mode-2p" onclick="GameApp.setMode('2p')" class="btn-game px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-200 text-slate-700">👫 2 Players</button>
+        <button id="btn-mode-academy" onclick="GameApp.setMode('academy')" class="btn-game px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-400 text-slate-900">🎓 Academy</button>
+      </div>
+
+      <!-- Bot Difficulty Selector (visible in Bot mode) -->
+      <div id="bot-level-wrap" class="flex items-center gap-1 pl-1 border-l border-amber-200">
+        <select id="bot-level" onchange="GameApp.setBotLevel(this.value)" class="bg-indigo-50 border-2 border-indigo-200 text-indigo-800 text-xs sm:text-sm font-bold rounded-xl px-2 py-1 focus:outline-none cursor-pointer">
+          <option value="sleepy" selected>😴 Sleepy Bot</option>
+          <option value="clever">🦊 Clever Bot</option>
+          <option value="tricky">🧙 Tricky Bot</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Center: Turn & Status Banner -->
+    <div id="turn-banner" class="pointer-events-auto flex items-center gap-2.5 bg-white/95 backdrop-blur-md border-2 border-slate-800 rounded-full px-4 py-1.5 shadow-lg">
+      <span id="turn-dot" class="w-4 h-4 rounded-full bg-amber-300 border-2 border-slate-800 inline-block"></span>
+      <span id="turn-text" class="font-fun text-sm sm:text-base font-bold text-slate-800">Light Team's Turn!</span>
+      <span id="check-badge" class="hidden px-2 py-0.5 rounded-full bg-rose-500 text-white text-xs font-extrabold animate-pulse">CHECK!</span>
+    </div>
+
+    <!-- Right: Audio & Reference Controls -->
+    <div class="pointer-events-auto flex items-center gap-1.5 bg-white/90 backdrop-blur-md border-2 border-sky-200 rounded-2xl px-2.5 py-1.5 shadow-lg">
+      <button id="btn-voice-toggle" onclick="GameApp.toggleVoice()" title="Toggle Character Voices" class="btn-game px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-400 text-slate-900">🗣️ Voice</button>
+      <button id="btn-sfx-toggle" onclick="GameApp.toggleSfx()" title="Toggle Sound Effects" class="btn-game px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-sky-400 text-slate-900">🔊 Sounds</button>
+      <button onclick="GameApp.toggleMeetDrawer()" class="btn-game px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-pink-500 text-white">📖 Pieces</button>
+      <button id="btn-grownup" title="Grown-ups: hold to open" aria-label="Grown-up corner (hold to open)" class="btn-game relative w-9 h-9 rounded-xl bg-slate-100 text-lg flex items-center justify-center touch-none">
+        ⚙️
+        <svg class="absolute inset-0 w-9 h-9 -rotate-90 pointer-events-none" viewBox="0 0 36 36"><circle id="grownup-ring" cx="18" cy="18" r="15.9" fill="none" stroke="#f59e0b" stroke-width="3" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- COMIC SPEECH BUBBLE (Floating top-center below HUD) -->
+  <div id="speech-container" class="fixed top-16 sm:top-20 left-1/2 -translate-x-1/2 z-20 pointer-events-none hidden max-w-[92vw] sm:max-w-md">
+    <div class="speech-bubble px-4 py-2.5 flex items-center gap-3">
+      <img id="speech-art" src="art/owl.webp" alt="" class="w-14 h-20 sm:w-16 sm:h-24 object-contain shrink-0 rounded-xl bg-white" />
+      <div>
+        <div id="speech-name" class="font-fun text-xs sm:text-sm font-bold text-indigo-600 uppercase tracking-wide">Olive the Owl</div>
+        <div id="speech-text" class="text-sm sm:text-base font-extrabold text-slate-800 leading-snug">"ONE step at a time! Royalty does NOT sprint!"</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CAPTURED PIECES TRAY (Left Side, Compact) -->
+  <aside id="captured-panel" class="fixed left-2 sm:left-3 top-1/2 -translate-y-1/2 z-10 pointer-events-none hidden md:flex flex-col gap-2">
+    <div class="bg-white/85 backdrop-blur-md border-2 border-indigo-200 rounded-2xl p-2 shadow-md w-20 text-center">
+      <div class="text-[10px] font-extrabold text-indigo-700 uppercase mb-1">Dark side lost</div>
+      <div id="captured-black" class="flex flex-wrap justify-center gap-0.5 text-lg min-h-[28px]"></div>
+    </div>
+    <div class="bg-white/85 backdrop-blur-md border-2 border-amber-200 rounded-2xl p-2 shadow-md w-20 text-center">
+      <div class="text-[10px] font-extrabold text-amber-700 uppercase mb-1">Light side lost</div>
+      <div id="captured-white" class="flex flex-wrap justify-center gap-0.5 text-lg min-h-[28px]"></div>
+    </div>
+  </aside>
+
+  <!-- PIECE ACADEMY PANEL (Visible only in Academy Mode) -->
+  <aside id="academy-panel" class="fixed right-2 sm:right-3 top-20 z-20 hidden w-72 sm:w-80 bg-white/95 backdrop-blur-md border-4 border-amber-400 rounded-3xl p-3.5 shadow-2xl">
+    <div class="flex items-center justify-between mb-2">
+      <h2 class="font-fun text-lg font-bold text-amber-600 flex items-center gap-1.5">🎓 Piece Academy</h2>
+      <span id="academy-progress" class="text-xs font-extrabold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">1 / 6</span>
+    </div>
+    <p id="academy-title" class="font-fun text-base font-bold text-slate-800">Challenge 1</p>
+    <p id="academy-desc" class="text-xs sm:text-sm text-slate-600 font-semibold mt-1 mb-3"></p>
+
+    <!-- Piece Spotlight Buttons -->
+    <div class="grid grid-cols-3 gap-1.5 mb-3">
+      <button onclick="GameApp.loadAcademyPuzzle(0)" class="btn-game py-1.5 rounded-xl text-xs font-bold bg-amber-100 text-slate-800">♟️ Pawn</button>
+      <button onclick="GameApp.loadAcademyPuzzle(1)" class="btn-game py-1.5 rounded-xl text-xs font-bold bg-sky-100 text-slate-800">♜ Rook</button>
+      <button onclick="GameApp.loadAcademyPuzzle(2)" class="btn-game py-1.5 rounded-xl text-xs font-bold bg-purple-100 text-slate-800">♝ Bishop</button>
+      <button onclick="GameApp.loadAcademyPuzzle(3)" class="btn-game py-1.5 rounded-xl text-xs font-bold bg-emerald-100 text-slate-800">♞ Knight</button>
+      <button onclick="GameApp.loadAcademyPuzzle(4)" class="btn-game py-1.5 rounded-xl text-xs font-bold bg-pink-100 text-slate-800">♛ Queen</button>
+      <button onclick="GameApp.loadAcademyPuzzle(6)" class="btn-game py-1.5 rounded-xl text-xs font-bold bg-yellow-100 text-slate-800">♚ King</button>
+      <button onclick="GameApp.loadAcademyPuzzle(5)" class="btn-game py-1.5 rounded-xl text-xs font-bold bg-orange-100 text-slate-800">♟️ Nibble</button>
+      <button onclick="GameApp.loadAcademyPuzzle(7)" class="btn-game py-1.5 rounded-xl text-xs font-bold bg-rose-100 text-slate-800">🛡️ Safety</button>
+      <button onclick="GameApp.demoAcademy()" class="btn-game py-1.5 rounded-xl text-xs font-bold bg-indigo-500 text-white">▶️ Show me</button>
+    </div>
+
+    <div class="flex gap-2">
+      <button onclick="GameApp.resetAcademyPuzzle()" class="btn-game flex-1 py-2 rounded-xl text-xs font-bold bg-slate-200 text-slate-800">🔄 Retry</button>
+      <button onclick="GameApp.nextAcademyPuzzle()" class="btn-game flex-1 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-white">Next Star ➡️</button>
+    </div>
+  </aside>
+
+  <!-- BOTTOM CONTROL BAR -->
+  <footer class="fixed bottom-2 sm:bottom-3 left-1/2 -translate-x-1/2 z-20 pointer-events-auto flex flex-wrap items-center justify-center gap-2 bg-white/90 backdrop-blur-md border-2 border-white rounded-2xl px-3 py-2 shadow-xl max-w-[96vw]">
+    <!-- Kid Helper Controls -->
+    <button id="btn-hint" onclick="GameApp.showCoachHint()" class="btn-game px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-400 text-slate-900">💡 Coach Hint</button>
+    <button id="btn-undo" onclick="GameApp.undoMove()" class="btn-game px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-sky-500 text-white">↩️ Undo</button>
+    <button id="btn-new" onclick="GameApp.resetGame()" class="btn-game px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-rose-500 text-white">🔄 New Game</button>
+
+    <div class="h-6 w-0.5 bg-slate-200 hidden sm:block"></div>
+
+    <!-- Camera Presets -->
+    <div class="flex items-center gap-1">
+      <button onclick="Scene3D.turnBoard(-1)" aria-label="Turn left" class="btn-game px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">⟲</button>
+      <button onclick="Scene3D.turnBoard(1)" aria-label="Turn right" class="btn-game px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">⟳</button>
+      <button onclick="Scene3D.setCameraPreset('standard')" class="btn-game px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">🎥 3D</button>
+      <button onclick="Scene3D.setCameraPreset('top')" class="btn-game px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">🗺️ Top</button>
+      <button onclick="Scene3D.setCameraPreset('closeup')" class="btn-game px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">🔍 Close</button>
+    </div>
+  </footer>
+
+  <!-- MEET THE PIECES DRAWER -->
+  <div id="meet-drawer" class="fixed inset-y-0 right-0 z-30 w-80 sm:w-96 bg-white/95 backdrop-blur-lg shadow-2xl border-l-4 border-pink-400 transform translate-x-full transition-transform duration-300 flex flex-col">
+    <div class="p-4 bg-gradient-to-r from-pink-500 to-purple-500 text-white flex items-center justify-between">
+      <div>
+        <h2 class="font-fun text-xl font-bold">📖 Meet the Pieces!</h2>
+        <p class="text-xs text-pink-100 font-semibold">Tap any character to hear their secret rule!</p>
+      </div>
+      <button onclick="GameApp.toggleMeetDrawer()" class="btn-game w-9 h-9 rounded-full bg-white text-pink-600 font-extrabold text-lg">✕</button>
+    </div>
+    <div id="meet-list" class="p-3 overflow-y-auto custom-scroll flex-1 space-y-3"></div>
+  </div>
+
+  <!-- PAWN PROMOTION MODAL -->
+  <div id="promotion-modal" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white border-4 border-amber-400 rounded-3xl p-6 max-w-md w-full text-center shadow-2xl">
+      <div class="text-5xl mb-2 animate-gentle-bounce">🌟</div>
+      <h2 class="font-fun text-2xl font-bold text-slate-800">Pip-squeak reached the far end!</h2>
+      <p class="text-sm font-bold text-slate-600 mt-1 mb-4">Choose a queen, rook, bishop or knight.</p>
+      <div class="grid grid-cols-2 gap-3">
+        <button onclick="GameApp.choosePromotion('q')" class="btn-game p-3 rounded-2xl bg-pink-100 border-2 border-pink-400 text-slate-800">
+          <div class="text-3xl">♛</div>
+          <div class="font-fun font-bold">Queen Quibble</div>
+          <div class="text-[11px] text-slate-600">Super Powerful!</div>
+        </button>
+        <button onclick="GameApp.choosePromotion('r')" class="btn-game p-3 rounded-2xl bg-sky-100 border-2 border-sky-400 text-slate-800">
+          <div class="text-3xl">♜</div>
+          <div class="font-fun font-bold">Rooky</div>
+          <div class="text-[11px] text-slate-600">Straight Zoom!</div>
+        </button>
+        <button onclick="GameApp.choosePromotion('n')" class="btn-game p-3 rounded-2xl bg-emerald-100 border-2 border-emerald-400 text-slate-800">
+          <div class="text-3xl">♞</div>
+          <div class="font-fun font-bold">Sir Hops</div>
+          <div class="text-[11px] text-slate-600">Bouncy L-Jump!</div>
+        </button>
+        <button onclick="GameApp.choosePromotion('b')" class="btn-game p-3 rounded-2xl bg-purple-100 border-2 border-purple-400 text-slate-800">
+          <div class="text-3xl">♝</div>
+          <div class="font-fun font-bold">Bishop Zigzag</div>
+          <div class="text-[11px] text-slate-600">Sneaky Slant!</div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TITLE SCREEN -->
+  <div id="title-screen" class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-gradient-to-br from-amber-100 via-sky-100 to-emerald-100">
+    <div class="flex flex-col landscape:flex-row items-center gap-5 sm:gap-8 max-w-4xl w-full">
+      <img src="art/cover.webp" alt="The Rookery Royals celebrating on a chessboard" class="rounded-3xl shadow-2xl border-4 border-white object-cover landscape:h-[78vh] portrait:w-[62vw] portrait:max-h-[46vh] aspect-[720/1107] portrait:aspect-auto portrait:object-[50%_35%]" />
+      <div class="flex flex-col items-center landscape:items-start gap-3 text-center landscape:text-left">
+        <div class="flex items-center gap-3">
+          <img src="art/owl.webp" alt="" class="w-20 h-28 object-contain rounded-2xl bg-white shadow" />
+          <div>
+            <h1 class="font-fun text-4xl sm:text-5xl font-bold text-slate-800 leading-none">Royal Chuckles</h1>
+            <p class="font-fun text-lg sm:text-xl font-bold text-amber-700">Chess with the Rookery Royals</p>
+          </div>
+        </div>
+        <p class="text-base font-bold text-slate-600 max-w-sm">Hello! I'm Olive the Owl, your coach. What shall we do today?</p>
+        <div class="flex flex-col gap-3 w-full max-w-sm">
+          <button onclick="GameApp.start('academy')" class="btn-game py-4 rounded-2xl bg-amber-400 text-slate-900 text-xl font-bold">🎓 Learn the pieces</button>
+          <button onclick="GameApp.start('bot')" class="btn-game py-4 rounded-2xl bg-indigo-500 text-white text-xl font-bold">🤖 Play the computer</button>
+          <button onclick="GameApp.start('2p')" class="btn-game py-4 rounded-2xl bg-pink-500 text-white text-xl font-bold">👫 Two players</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOADING CHIP (photo-real pieces streaming in) -->
+  <div id="loading-chip" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-30 bg-white/95 border-2 border-amber-300 rounded-full px-4 py-1.5 shadow-lg font-fun font-bold text-slate-700 text-sm">
+    ✨ Polishing the royal pieces… <span id="loading-pct">0%</span>
+  </div>
+
+  <!-- GROWN-UP CORNER -->
+  <div id="grownup-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white border-4 border-slate-300 rounded-3xl p-5 max-w-lg w-full shadow-2xl max-h-[92vh] overflow-y-auto custom-scroll">
+      <h2 class="font-fun text-2xl font-bold text-slate-800 mb-1">⚙️ Grown-up corner</h2>
+      <p class="text-sm font-semibold text-slate-500 mb-4">Settings are saved on this tablet.</p>
+      <div class="grid grid-cols-2 gap-3 text-sm font-bold text-slate-700">
+        <label class="flex flex-col gap-1">Computer player
+          <select id="gu-bot" class="border-2 border-slate-200 rounded-xl px-2 py-2">
+            <option value="sleepy">😴 Sleepy (random, gentle)</option>
+            <option value="clever">🦊 Clever (looks one move ahead)</option>
+            <option value="tricky">🧙 Tricky (looks two moves ahead)</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1">Chess pieces
+          <select id="gu-style" class="border-2 border-slate-200 rounded-xl px-2 py-2">
+            <option value="real">Photo-real set</option>
+            <option value="cartoon">Cartoon characters</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1">Graphics
+          <select id="gu-quality" class="border-2 border-slate-200 rounded-xl px-2 py-2">
+            <option value="high">High (glass, sharp shadows)</option>
+            <option value="low">Smooth (for slower tablets)</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1">Break reminder
+          <select id="gu-session" class="border-2 border-slate-200 rounded-xl px-2 py-2">
+            <option value="0">Off</option>
+            <option value="15">After 15 minutes</option>
+            <option value="20">After 20 minutes</option>
+            <option value="30">After 30 minutes</option>
+          </select>
+        </label>
+        <label class="col-span-2 flex items-center gap-2">
+          <input id="gu-turn" type="checkbox" class="w-5 h-5 accent-amber-500" />
+          Two players: turn the board to face whoever's turn it is
+        </label>
+        <label class="col-span-2 flex items-center gap-2">
+          <input id="gu-quiet" type="checkbox" class="w-5 h-5 accent-amber-500" />
+          Quiet motion: no wobbling, bouncing or big confetti
+        </label>
+      </div>
+      <div class="mt-4 p-3 rounded-2xl bg-slate-50 text-xs font-semibold text-slate-600 leading-relaxed">
+        <div class="font-bold text-slate-700 mb-1">Credits</div>
+        Photo-real chess set: “A Beautiful Game”, © 2020 ASWF (MaterialX Project) and © 2022 Ed Mackey,
+        from the Khronos glTF Sample Assets, licensed
+        <a class="underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.
+        Resized and compressed for tablets. 3D engine: three.js (MIT). Fonts: Fredoka and Nunito (SIL OFL).
+        No ads, no accounts, nothing leaves this tablet.
+      </div>
+      <button onclick="GameApp.closeGrownUp()" class="btn-game mt-4 w-full py-3 rounded-2xl bg-emerald-500 text-white font-bold text-base">Save and close</button>
+    </div>
+  </div>
+
+  <!-- GENTLE BREAK REMINDER -->
+  <div id="break-modal" class="fixed inset-0 z-40 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white border-4 border-sky-300 rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl">
+      <div class="text-6xl mb-2 animate-gentle-bounce">🧃</div>
+      <h2 class="font-fun text-2xl font-bold text-slate-800">Brain break?</h2>
+      <p class="text-sm font-bold text-slate-600 mt-1 mb-5">You've been thinking so hard! Stretch, have a drink, and the pieces will wait right here.</p>
+      <button onclick="GameApp.closeBreak()" class="btn-game w-full py-3 rounded-2xl bg-sky-500 text-white font-bold text-base">OK, back to the board</button>
+    </div>
+  </div>
+
+  <!-- GAME OVER / CELEBRATION MODAL -->
+  <div id="gameover-modal" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white border-4 border-emerald-400 rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl">
+      <div id="gameover-emoji" class="text-6xl mb-2 animate-gentle-bounce">🏆</div>
+      <h2 id="gameover-title" class="font-fun text-2xl font-bold text-slate-800">Checkmate!</h2>
+      <p id="gameover-desc" class="text-sm font-bold text-slate-600 mt-1 mb-5"></p>
+      <button onclick="GameApp.closeGameOverAndReset()" class="btn-game w-full py-3 rounded-2xl bg-emerald-500 text-white font-bold text-base">🎉 Play Again!</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from './vendor/three-bundle.js';
+    // =========================================================================
+    // 1. CHARACTER PROFILES, LORE, QUOTES & VOICE SETTINGS
+    // =========================================================================
+    // Cast, lines and lessons: Leo's Rookery Royals characters (dialogue drafted with ChatGPT, checked for rule accuracy)
+    const CHARACTERS = {
+      k: {
+        name: "King Crumble",
+        role: "The Careful King",
+        emoji: "♚",
+        art: "art/k.webp",
+        colorBadge: "bg-amber-100 text-amber-800",
+        rule: "Steps one square in any direction, but never into danger (check).",
+        catchphrase: "One step at a time. This crown is heavy.",
+        voice: { pitch: 0.72, rate: 0.88 },
+        selectLines: ["I’m King Crumble. Safety first, even at a party.", "One step at a time. This crown is heavy.", "Before I move, I check where my feet will land."],
+        moveLines: ["One safe step. Crown still on.", "That square looks safe. I’ll step over.", "Step taken. Slippers and crown accounted for."],
+        firstMoveLines: [],
+        captureLines: ["This square is safe. I can capture here.", "I checked first. I can step onto this square."],
+        capturedLines: [],
+        checkmateLines: ["That’s checkmate. Kings stay on the board.", "No safe move left. I’ll keep my crown right here."],
+        lesson: {"question": "Which nearby square is safe for me?", "clue": "Look for squares the other side can reach.", "answer": "Step one square in any direction, but never into check."},
+        diagram: [
+          0,0,0,0,0,
+          0,1,1,1,0,
+          0,1,2,1,0,
+          0,1,1,1,0,
+          0,0,0,0,0
+        ]
+      },
+      q: {
+        name: "Queen Quibble",
+        role: "The Shortcut Queen",
+        emoji: "♛",
+        art: "art/q.webp",
+        colorBadge: "bg-pink-100 text-pink-800",
+        rule: "Slides any distance straight or diagonally. She can’t jump over pieces.",
+        catchphrase: "I’m Queen Quibble. Show me a shortcut!",
+        voice: { pitch: 1.38, rate: 1.08 },
+        selectLines: ["I’m Queen Quibble. Show me a shortcut!", "I collect directions. Straight or diagonal, please.", "Why take the long way if the path is clear?"],
+        moveLines: ["One clear line. No royal detours!", "A diagonal shortcut. My favourite kind!", "Gliding through. Mind the royal slippers!"],
+        firstMoveLines: [],
+        captureLines: ["Thanks for keeping this square warm.", "I’ll take this square. Let’s see what happens next."],
+        capturedLines: ["You spotted my square. I’ll take a seat.", "Even queens need a rest. Good move!"],
+        checkmateLines: [],
+        lesson: {"question": "Which clear path can I take from here?", "clue": "I can move like Rooky or Bishop Zigzag.", "answer": "Slide straight or diagonally. Stop before friends. Capture the first opponent."},
+        diagram: [
+          1,0,1,0,1,
+          0,1,1,1,0,
+          1,1,2,1,1,
+          0,1,1,1,0,
+          1,0,1,0,1
+        ]
+      },
+      r: {
+        name: "Rooky",
+        role: "The Straight-Line Rook",
+        emoji: "♜",
+        art: "art/r.webp",
+        colorBadge: "bg-sky-100 text-sky-800",
+        rule: "Slides up, down, left or right as far as the lane is clear.",
+        catchphrase: "I’m Rooky. I like a nice straight line.",
+        voice: { pitch: 0.85, rate: 0.95 },
+        selectLines: ["I’m Rooky. I like a nice straight line.", "I go up, down, left or right.", "Give me a clear lane and I’ll roll along."],
+        moveLines: ["Straight ahead. I don’t do corners!", "Same row, new square.", "All the way down the lane!"],
+        firstMoveLines: [],
+        captureLines: ["I’ll stop here. Thanks for sharing the board.", "End of the line. I’ll take this square."],
+        capturedLines: ["Nicely spotted. I’ll roll off the board.", "That’s my stop. I’ll watch from the side."],
+        checkmateLines: [],
+        lesson: {"question": "Which straight path can I take?", "clue": "Look along my row and up or down my column.", "answer": "Slide along a row or column. You can’t jump over pieces."},
+        diagram: [
+          0,0,1,0,0,
+          0,0,1,0,0,
+          1,1,2,1,1,
+          0,0,1,0,0,
+          0,0,1,0,0
+        ]
+      },
+      b: {
+        name: "Bishop Zigzag",
+        role: "The Diagonal Bishop",
+        emoji: "♝",
+        art: "art/b.webp",
+        colorBadge: "bg-purple-100 text-purple-800",
+        rule: "Slides diagonally and stays on the same square colour all game.",
+        catchphrase: "I’m Bishop Zigzag. Corners are my favourite.",
+        voice: { pitch: 1.15, rate: 1.12 },
+        selectLines: ["I’m Bishop Zigzag. Corners are my favourite.", "Same square colour all game. It matches my socks!", "Point me down a diagonal and watch me slide."],
+        moveLines: ["Corner to corner. Socks still match!", "One across and one up, again and again. That’s my diagonal.", "A clear diagonal. Off I slide!"],
+        firstMoveLines: [],
+        captureLines: ["I’ll stop here. Still on my own colour.", "I found a clear diagonal to this square."],
+        capturedLines: ["You spotted my diagonal. Nice move.", "Time for a sock break. I’ll watch from here."],
+        checkmateLines: [],
+        lesson: {"question": "Can you find a path from corner to corner?", "clue": "With each step, go one across and one up or down.", "answer": "Slide diagonally on your own colour. You can’t jump over pieces."},
+        diagram: [
+          1,0,0,0,1,
+          0,1,0,1,0,
+          0,0,2,0,0,
+          0,1,0,1,0,
+          1,0,0,0,1
+        ]
+      },
+      n: {
+        name: "Sir Hops",
+        role: "The Hopping Knight",
+        emoji: "♞",
+        art: "art/n.webp",
+        colorBadge: "bg-emerald-100 text-emerald-800",
+        rule: "Moves in an L: two squares straight, then one to the side. He can jump over pieces!",
+        catchphrase: "I’m Sir Hops. The H stands for hop!",
+        voice: { pitch: 1.32, rate: 1.18 },
+        selectLines: ["I’m Sir Hops. The H stands for hop!", "Is there a queue? Good thing I can jump!", "My favourite letter is L. It looks like my move."],
+        moveLines: ["Two straight, one sideways. Boing!", "Over the crowd, onto my square!", "That’s an L with a little extra bounce!"],
+        firstMoveLines: [],
+        captureLines: ["Pardon my landing. I’ll take this square now.", "I’ll land here. See you in the next game!"],
+        capturedLines: ["Good move. I’ll hop to the bench.", "My turn to watch. I’ll cheer from here!"],
+        checkmateLines: [],
+        lesson: {"question": "Can you find the L shape in my move?", "clue": "Count two squares straight, then turn a corner.", "answer": "Go two straight, then one sideways. You can jump over pieces."},
+        diagram: [
+          0,1,0,1,0,
+          1,0,0,0,1,
+          0,0,2,0,0,
+          1,0,0,0,1,
+          0,1,0,1,0
+        ]
+      },
+      p: {
+        name: "Pip-squeak",
+        role: "The Brave Pawn",
+        emoji: "♟️",
+        art: "art/p.webp",
+        colorBadge: "bg-orange-100 text-orange-800",
+        rule: "Walks one square forward (two on the first go). Captures one square diagonally forward.",
+        catchphrase: "I’m Pip-squeak. Little feet, brave steps!",
+        voice: { pitch: 1.55, rate: 1.15 },
+        selectLines: ["I’m Pip-squeak. Little feet, brave steps!", "I walk forward. I take snacks on the diagonal!", "I’m small now. Wait till I reach the far end!"],
+        moveLines: ["One little step forward.", "Forward I go. No backing up for me!"],
+        firstMoveLines: ["A clear path! Two steps on my first go."],
+        captureLines: ["One step across and forward. I can capture here.", "A diagonal step. I’ll take this square gently."],
+        capturedLines: ["My little feet need a rest. Good move.", "I’ll cheer for the other pawns from here."],
+        checkmateLines: [],
+        lesson: {"question": "Do I walk and capture the same way?", "clue": "On my first move, I may step twice if clear.", "answer": "Walk straight forward. Capture one square diagonally forward."},
+        diagram: [
+          0,0,0,0,0,
+          0,3,1,3,0,
+          0,0,2,0,0,
+          0,0,0,0,0,
+          0,0,0,0,0
+        ]
+      },
+      o: {
+        name: "Olive the Owl",
+        role: "Your Coach",
+        emoji: "🦉",
+        art: "art/owl.webp",
+        voice: { pitch: 1.1, rate: 0.95 },
+        rule: "", catchphrase: "Hello! I'm Olive. Let's learn chess together."
+      }
+    };
+
+    // Olive the Owl's coaching lines: praise the thinking, never the "being clever"
+    const COACH = {
+      encouragement: ["You looked before moving. That’s a good habit.","Take your time. The board can wait.","You tried a new plan. What did you notice?","I saw you check where that piece could go.","You kept looking until you found another move.","What made you choose that square?","You paused and checked the path. Keep doing that.","You noticed what changed after your move.","Try it again. See if you spot something new.","You changed your plan when the board changed."],
+      check: ["Your king is in check. Let’s look for safety.","Before anything else, get your king out of check.","Can your king step to a safe square?","Can you put a piece between them to block?","Can you capture the piece giving check and stay safe?"],
+      castling: ["King steps two towards Rooky. Rooky hops over and lands beside him.","Clear path. Neither has moved. King starts, crosses and lands safely."],
+      enPassant: ["Their pawn moved two and landed beside yours. Next move only, you can capture into the square it skipped."],
+      promotion: "At the far end, choose queen, rook, bishop or knight.",
+      win: ["You found checkmate. What helped you see it?","You kept checking for safe squares. Your plan worked."],
+      loss: ["That’s checkmate. Which move would you try differently next time?","The game is over. Take one good idea into your next game."],
+      draw: ["It’s a draw. Neither side wins. Shall we shake hands?"],
+      rest: ["Shall we rest our eyes for a moment?","Stretch your fingers. The pieces can wait.","You can stop here and play again another day."]
+    };
+
+    function pickRandom(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    // =========================================================================
+    // 2. SOUND EFFECTS (WEB AUDIO API) & VOICE SYNTHESIS (WEB SPEECH API)
+    // =========================================================================
+    const SoundEngine = {
+      ctx: null,
+      sfxEnabled: true,
+      voiceEnabled: true,
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      },
+
+      play(type) {
+        if (!this.sfxEnabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        try {
+          if (type === 'click') {
+            this._tone(520, 680, 0.08, 'sine', 0.12, now);
+          } else if (type === 'boing') {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(180, now);
+            osc.frequency.exponentialRampToValueAtTime(620, now + 0.16);
+            osc.frequency.exponentialRampToValueAtTime(280, now + 0.34);
+            gain.gain.setValueAtTime(0.22, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+            osc.connect(gain); gain.connect(this.ctx.destination);
+            osc.start(now); osc.stop(now + 0.37);
+          } else if (type === 'swoosh') {
+            this._tone(420, 180, 0.22, 'triangle', 0.14, now);
+          } else if (type === 'thump') {
+            this._tone(130, 55, 0.16, 'square', 0.15, now);
+          } else if (type === 'sparkle') {
+            [784, 988, 1175, 1568].forEach((f, i) => {
+              this._tone(f, f * 1.05, 0.12, 'sine', 0.09, now + i * 0.045);
+            });
+          } else if (type === 'capture') {
+            this._tone(340, 120, 0.18, 'sawtooth', 0.16, now);
+            this._tone(600, 920, 0.15, 'triangle', 0.12, now + 0.08);
+          } else if (type === 'check') {
+            this._tone(440, 440, 0.12, 'sawtooth', 0.14, now);
+            this._tone(587, 587, 0.18, 'sawtooth', 0.16, now + 0.14);
+          } else if (type === 'star' || type === 'fanfare') {
+            const notes = [523.25, 659.25, 783.99, 1046.5];
+            notes.forEach((f, i) => {
+              this._tone(f, f, 0.18, 'triangle', 0.16, now + i * 0.09);
+            });
+          }
+        } catch (e) {
+          // Ignore audio errors
+        }
+      },
+
+      _tone(freqStart, freqEnd, duration, wave, volume, startTime) {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = wave;
+        osc.frequency.setValueAtTime(freqStart, startTime);
+        if (freqEnd !== freqStart) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), startTime + duration);
+        }
+        gain.gain.setValueAtTime(volume, startTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(startTime);
+        osc.stop(startTime + duration + 0.02);
+      },
+
+      speak(text, pieceType = 'k') {
+        if (!this.voiceEnabled || !('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          const profile = CHARACTERS[pieceType]?.voice || { pitch: 1.0, rate: 1.0 };
+          if (!this.voice) {
+            const voices = window.speechSynthesis.getVoices();
+            this.voice = voices.find(v => v.lang === 'en-GB') || voices.find(v => /^en[-_]GB/i.test(v.lang)) || null;
+          }
+          if (this.voice) utter.voice = this.voice;
+          utter.lang = 'en-GB';
+          utter.pitch = profile.pitch;
+          utter.rate = profile.rate;
+          utter.volume = 0.9;
+          window.speechSynthesis.speak(utter);
+        } catch (e) {
+          // Ignore speech errors
+        }
+      }
+    };
+
+    // =========================================================================
+    // 3. COMPLETE CHESS ENGINE + AI + COACH HINT
+    // =========================================================================
+    class ChessEngine {
+      constructor() {
+        this.reset();
+      }
+
+      reset() {
+        this.board = Array.from({ length: 8 }, () => Array(8).fill(null));
+        this.turn = 'w';
+        this.castling = { wK: true, wQ: true, bK: true, bQ: true };
+        this.enPassant = null; // { r, c }
+        this.history = [];
+        this.captured = { w: [], b: [] };
+        this.nextId = 1;
+
+        const backRow = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
+        for (let c = 0; c < 8; c++) {
+          this.board[0][c] = { type: backRow[c], color: 'b', id: this.nextId++ };
+          this.board[1][c] = { type: 'p', color: 'b', id: this.nextId++ };
+          this.board[6][c] = { type: 'p', color: 'w', id: this.nextId++ };
+          this.board[7][c] = { type: backRow[c], color: 'w', id: this.nextId++ };
+        }
+      }
+
+      loadCustomBoard(pieces, turn = 'w') {
+        this.board = Array.from({ length: 8 }, () => Array(8).fill(null));
+        this.turn = turn;
+        this.castling = { wK: false, wQ: false, bK: false, bQ: false };
+        this.enPassant = null;
+        this.history = [];
+        this.captured = { w: [], b: [] };
+        this.nextId = 1;
+        for (const p of pieces) {
+          this.board[p.r][p.c] = { type: p.type, color: p.color, id: this.nextId++ };
+        }
+      }
+
+      inBounds(r, c) {
+        return r >= 0 && r < 8 && c >= 0 && c < 8;
+      }
+
+      findKing(color) {
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = this.board[r][c];
+            if (p && p.type === 'k' && p.color === color) return { r, c };
+          }
+        }
+        return null;
+      }
+
+      isSquareAttacked(r, c, byColor) {
+        // Pawn attacks
+        const pawnDir = byColor === 'w' ? 1 : -1;
+        for (const dc of [-1, 1]) {
+          const pr = r + pawnDir, pc = c + dc;
+          if (this.inBounds(pr, pc)) {
+            const p = this.board[pr][pc];
+            if (p && p.color === byColor && p.type === 'p') return true;
+          }
+        }
+        // Knight attacks
+        const kMoves = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+        for (const [dr, dc] of kMoves) {
+          const nr = r + dr, nc = c + dc;
+          if (this.inBounds(nr, nc)) {
+            const p = this.board[nr][nc];
+            if (p && p.color === byColor && p.type === 'n') return true;
+          }
+        }
+        // King attacks
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if (dr === 0 && dc === 0) continue;
+            const nr = r + dr, nc = c + dc;
+            if (this.inBounds(nr, nc)) {
+              const p = this.board[nr][nc];
+              if (p && p.color === byColor && p.type === 'k') return true;
+            }
+          }
+        }
+        // Rook/Queen lines
+        const straight = [[-1,0],[1,0],[0,-1],[0,1]];
+        for (const [dr, dc] of straight) {
+          let nr = r + dr, nc = c + dc;
+          while (this.inBounds(nr, nc)) {
+            const p = this.board[nr][nc];
+            if (p) {
+              if (p.color === byColor && (p.type === 'r' || p.type === 'q')) return true;
+              break;
+            }
+            nr += dr; nc += dc;
+          }
+        }
+        // Bishop/Queen diagonals
+        const diag = [[-1,-1],[-1,1],[1,-1],[1,1]];
+        for (const [dr, dc] of diag) {
+          let nr = r + dr, nc = c + dc;
+          while (this.inBounds(nr, nc)) {
+            const p = this.board[nr][nc];
+            if (p) {
+              if (p.color === byColor && (p.type === 'b' || p.type === 'q')) return true;
+              break;
+            }
+            nr += dr; nc += dc;
+          }
+        }
+        return false;
+      }
+
+      isInCheck(color) {
+        const king = this.findKing(color);
+        if (!king) return false;
+        const opp = color === 'w' ? 'b' : 'w';
+        return this.isSquareAttacked(king.r, king.c, opp);
+      }
+
+      getPseudoMoves(r, c, includeCastling = true) {
+        const piece = this.board[r][c];
+        if (!piece) return [];
+        const moves = [];
+        const { type, color } = piece;
+        const opp = color === 'w' ? 'b' : 'w';
+
+        if (type === 'p') {
+          const dir = color === 'w' ? -1 : 1;
+          const startRow = color === 'w' ? 6 : 1;
+          const promoRow = color === 'w' ? 0 : 7;
+
+          // Forward 1
+          if (this.inBounds(r + dir, c) && !this.board[r + dir][c]) {
+            moves.push({ fromR: r, fromC: c, toR: r + dir, toC: c, promotion: (r + dir === promoRow) });
+            // Forward 2
+            if (r === startRow && !this.board[r + dir * 2][c]) {
+              moves.push({ fromR: r, fromC: c, toR: r + dir * 2, toC: c, doubleStep: true });
+            }
+          }
+          // Captures & En Passant
+          for (const dc of [-1, 1]) {
+            const nr = r + dir, nc = c + dc;
+            if (!this.inBounds(nr, nc)) continue;
+            const target = this.board[nr][nc];
+            if (target && target.color === opp) {
+              moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, capture: true, promotion: (nr === promoRow) });
+            } else if (this.enPassant && this.enPassant.r === nr && this.enPassant.c === nc) {
+              moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, capture: true, enPassant: true });
+            }
+          }
+        } else if (type === 'n') {
+          const jumps = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+          for (const [dr, dc] of jumps) {
+            const nr = r + dr, nc = c + dc;
+            if (!this.inBounds(nr, nc)) continue;
+            const target = this.board[nr][nc];
+            if (!target || target.color === opp) {
+              moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, capture: !!target });
+            }
+          }
+        } else if (type === 'b' || type === 'r' || type === 'q') {
+          const dirs = [];
+          if (type === 'b' || type === 'q') dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+          if (type === 'r' || type === 'q') dirs.push([-1,0],[1,0],[0,-1],[0,1]);
+          for (const [dr, dc] of dirs) {
+            let nr = r + dr, nc = c + dc;
+            while (this.inBounds(nr, nc)) {
+              const target = this.board[nr][nc];
+              if (!target) {
+                moves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+              } else {
+                if (target.color === opp) {
+                  moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, capture: true });
+                }
+                break;
+              }
+              nr += dr; nc += dc;
+            }
+          }
+        } else if (type === 'k') {
+          for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+              if (dr === 0 && dc === 0) continue;
+              const nr = r + dr, nc = c + dc;
+              if (!this.inBounds(nr, nc)) continue;
+              const target = this.board[nr][nc];
+              if (!target || target.color === opp) {
+                moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, capture: !!target });
+              }
+            }
+          }
+          // Castling
+          if (includeCastling && !this.isInCheck(color)) {
+            const row = color === 'w' ? 7 : 0;
+            if (r === row && c === 4) {
+              // Kingside
+              if ((color === 'w' ? this.castling.wK : this.castling.bK) &&
+                  !this.board[row][5] && !this.board[row][6] &&
+                  !this.isSquareAttacked(row, 5, opp) && !this.isSquareAttacked(row, 6, opp)) {
+                moves.push({ fromR: r, fromC: c, toR: row, toC: 6, castling: 'K' });
+              }
+              // Queenside
+              if ((color === 'w' ? this.castling.wQ : this.castling.bQ) &&
+                  !this.board[row][1] && !this.board[row][2] && !this.board[row][3] &&
+                  !this.isSquareAttacked(row, 3, opp) && !this.isSquareAttacked(row, 2, opp)) {
+                moves.push({ fromR: r, fromC: c, toR: row, toC: 2, castling: 'Q' });
+              }
+            }
+          }
+        }
+        return moves;
+      }
+
+      getLegalMoves(r, c) {
+        const piece = this.board[r][c];
+        if (!piece) return [];
+        const pseudo = this.getPseudoMoves(r, c, true);
+        const legal = [];
+        for (const m of pseudo) {
+          this._applyMoveRaw(m, 'q');
+          const kingSafe = !this.isInCheck(piece.color);
+          this._undoMoveRaw();
+          if (kingSafe) legal.push(m);
+        }
+        return legal;
+      }
+
+      getAllLegalMoves(color) {
+        const all = [];
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = this.board[r][c];
+            if (p && p.color === color) {
+              all.push(...this.getLegalMoves(r, c));
+            }
+          }
+        }
+        return all;
+      }
+
+      _applyMoveRaw(move, promoType = 'q') {
+        const piece = this.board[move.fromR][move.fromC];
+        let capturedPiece = this.board[move.toR][move.toC];
+        let epCapturedPos = null;
+
+        if (move.enPassant) {
+          const capR = piece.color === 'w' ? move.toR + 1 : move.toR - 1;
+          capturedPiece = this.board[capR][move.toC];
+          epCapturedPos = { r: capR, c: move.toC };
+          this.board[capR][move.toC] = null;
+        }
+
+        const snapshot = {
+          move,
+          piece: { ...piece },
+          capturedPiece: capturedPiece ? { ...capturedPiece } : null,
+          epCapturedPos,
+          castling: { ...this.castling },
+          enPassant: this.enPassant ? { ...this.enPassant } : null,
+          turn: this.turn,
+          originalType: piece.type
+        };
+
+        this.board[move.toR][move.toC] = piece;
+        this.board[move.fromR][move.fromC] = null;
+
+        if (move.promotion) {
+          piece.type = promoType;
+        }
+
+        if (move.castling === 'K') {
+          const rook = this.board[move.fromR][7];
+          this.board[move.fromR][5] = rook;
+          this.board[move.fromR][7] = null;
+        } else if (move.castling === 'Q') {
+          const rook = this.board[move.fromR][0];
+          this.board[move.fromR][3] = rook;
+          this.board[move.fromR][0] = null;
+        }
+
+        // Update castling rights
+        if (piece.type === 'k') {
+          if (piece.color === 'w') { this.castling.wK = false; this.castling.wQ = false; }
+          else { this.castling.bK = false; this.castling.bQ = false; }
+        }
+        if (move.fromR === 7 && move.fromC === 0) this.castling.wQ = false;
+        if (move.fromR === 7 && move.fromC === 7) this.castling.wK = false;
+        if (move.fromR === 0 && move.fromC === 0) this.castling.bQ = false;
+        if (move.fromR === 0 && move.fromC === 7) this.castling.bK = false;
+        if (move.toR === 7 && move.toC === 0) this.castling.wQ = false;
+        if (move.toR === 7 && move.toC === 7) this.castling.wK = false;
+        if (move.toR === 0 && move.toC === 0) this.castling.bQ = false;
+        if (move.toR === 0 && move.toC === 7) this.castling.bK = false;
+
+        // Update en passant
+        if (move.doubleStep) {
+          this.enPassant = { r: (move.fromR + move.toR) / 2, c: move.fromC };
+        } else {
+          this.enPassant = null;
+        }
+
+        this.turn = this.turn === 'w' ? 'b' : 'w';
+        this.history.push(snapshot);
+        return snapshot;
+      }
+
+      _undoMoveRaw() {
+        const snap = this.history.pop();
+        if (!snap) return null;
+        const { move, capturedPiece, epCapturedPos, castling, enPassant, turn, originalType } = snap;
+        const piece = this.board[move.toR][move.toC];
+        piece.type = originalType;
+        this.board[move.fromR][move.fromC] = piece;
+        this.board[move.toR][move.toC] = epCapturedPos ? null : capturedPiece;
+
+        if (epCapturedPos) {
+          this.board[epCapturedPos.r][epCapturedPos.c] = capturedPiece;
+        }
+        if (move.castling === 'K') {
+          const rook = this.board[move.fromR][5];
+          this.board[move.fromR][7] = rook;
+          this.board[move.fromR][5] = null;
+        } else if (move.castling === 'Q') {
+          const rook = this.board[move.fromR][3];
+          this.board[move.fromR][0] = rook;
+          this.board[move.fromR][3] = null;
+        }
+
+        this.castling = castling;
+        this.enPassant = enPassant;
+        this.turn = turn;
+        return snap;
+      }
+
+      makeMove(move, promoType = 'q') {
+        const snap = this._applyMoveRaw(move, promoType);
+        if (snap.capturedPiece) {
+          this.captured[snap.capturedPiece.color].push(snap.capturedPiece.type);
+        }
+        return snap;
+      }
+
+      undoMove() {
+        const snap = this._undoMoveRaw();
+        if (snap && snap.capturedPiece) {
+          this.captured[snap.capturedPiece.color].pop();
+        }
+        return snap;
+      }
+
+      getGameStatus() {
+        const moves = this.getAllLegalMoves(this.turn);
+        const inCheck = this.isInCheck(this.turn);
+        if (moves.length === 0) {
+          return inCheck ? 'checkmate' : 'stalemate';
+        }
+        return inCheck ? 'check' : 'playing';
+      }
+
+      // Piece values for AI & Coach Hint
+      evaluateBoard() {
+        const vals = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+        let score = 0;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = this.board[r][c];
+            if (!p) continue;
+            // Small center-control bonus
+            const centerBonus = (3.5 - Math.abs(3.5 - r)) * 4 + (3.5 - Math.abs(3.5 - c)) * 4;
+            const v = vals[p.type] + centerBonus;
+            score += p.color === 'w' ? v : -v;
+          }
+        }
+        return score;
+      }
+
+      getBestMove(level = 'clever') {
+        const moves = this.getAllLegalMoves(this.turn);
+        if (moves.length === 0) return null;
+
+        if (level === 'sleepy') {
+          // 75% random playful move, 25% capture if available
+          const caps = moves.filter(m => m.capture);
+          if (caps.length > 0 && Math.random() < 0.35) return pickRandom(caps);
+          return pickRandom(moves);
+        }
+
+        const isMaximizing = this.turn === 'w';
+        const depth = level === 'tricky' ? 2 : 1;
+
+        let bestMove = moves[0];
+        let bestScore = isMaximizing ? -Infinity : Infinity;
+
+        // Shuffle slightly so bot doesn't play identical games
+        moves.sort(() => Math.random() - 0.5);
+
+        for (const m of moves) {
+          this._applyMoveRaw(m, 'q');
+          const score = this._minimax(depth - 1, -Infinity, Infinity, !isMaximizing);
+          this._undoMoveRaw();
+
+          if (isMaximizing ? score > bestScore : score < bestScore) {
+            bestScore = score;
+            bestMove = m;
+          }
+        }
+        return bestMove;
+      }
+
+      _minimax(depth, alpha, beta, isMaximizing) {
+        if (depth === 0) return this.evaluateBoard();
+        const color = isMaximizing ? 'w' : 'b';
+        const moves = this.getAllLegalMoves(color);
+        if (moves.length === 0) {
+          if (this.isInCheck(color)) return isMaximizing ? -99999 : 99999;
+          return 0;
+        }
+        if (isMaximizing) {
+          let maxEval = -Infinity;
+          for (const m of moves) {
+            this._applyMoveRaw(m, 'q');
+            const ev = this._minimax(depth - 1, alpha, beta, false);
+            this._undoMoveRaw();
+            maxEval = Math.max(maxEval, ev);
+            alpha = Math.max(alpha, ev);
+            if (beta <= alpha) break;
+          }
+          return maxEval;
+        } else {
+          let minEval = Infinity;
+          for (const m of moves) {
+            this._applyMoveRaw(m, 'q');
+            const ev = this._minimax(depth - 1, alpha, beta, true);
+            this._undoMoveRaw();
+            minEval = Math.min(minEval, ev);
+            beta = Math.min(beta, ev);
+            if (beta <= alpha) break;
+          }
+          return minEval;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 4. PIECE ACADEMY PUZZLES (6 GUIDED STAR-COLLECTING CHALLENGES)
+    // =========================================================================
+    const ACADEMY_PUZZLES = [
+      {
+        piece: 'p',
+        title: "Challenge 1: Pip-squeak's Double Step",
+        desc: "On a pawn's very first move, it may step TWO squares forward if the path is clear. Grab the Golden Star!",
+        pieces: [{ type: 'p', color: 'w', r: 6, c: 3 }],
+        star: { r: 4, c: 3 }
+      },
+      {
+        piece: 'r',
+        title: "Challenge 2: Rooky's Straight Lane",
+        desc: "Rooky only goes in straight lines. Slide all the way along the row to the Star!",
+        pieces: [{ type: 'r', color: 'w', r: 5, c: 1 }],
+        star: { r: 5, c: 6 }
+      },
+      {
+        piece: 'b',
+        title: "Challenge 3: Bishop Zigzag's Diagonal",
+        desc: "Bishop Zigzag slides corner to corner, always on the same colour. Slide diagonally to the Star!",
+        pieces: [{ type: 'b', color: 'w', r: 6, c: 1 }],
+        star: { r: 2, c: 5 }
+      },
+      {
+        piece: 'n',
+        title: "Challenge 4: Sir Hops's Big Hop",
+        desc: "Two squares straight, then one to the side. Hop right over the pawns to the Star!",
+        pieces: [
+          { type: 'n', color: 'w', r: 5, c: 3 },
+          { type: 'p', color: 'w', r: 4, c: 3 },
+          { type: 'p', color: 'w', r: 4, c: 4 },
+          { type: 'p', color: 'b', r: 5, c: 4 }
+        ],
+        star: { r: 3, c: 4 }
+      },
+      {
+        piece: 'q',
+        title: "Challenge 5: Queen Quibble's Shortcut",
+        desc: "Queen Quibble goes straight OR diagonally. Why walk the long way? Take the diagonal shortcut to the Star!",
+        pieces: [{ type: 'q', color: 'w', r: 6, c: 6 }],
+        star: { r: 1, c: 1 }
+      },
+      {
+        piece: 'p',
+        title: "Challenge 6: Pip-squeak's Diagonal Capture",
+        desc: "Pawns walk straight but capture diagonally. Capture the dark pawn to grab the Star!",
+        pieces: [{ type: 'p', color: 'w', r: 4, c: 4 }, { type: 'p', color: 'b', r: 3, c: 3 }, { type: 'p', color: 'b', r: 3, c: 4 }],
+        star: { r: 3, c: 3 }
+      },
+      {
+        piece: 'k',
+        title: "Challenge 7: King Crumble's One Step",
+        desc: "King Crumble takes ONE careful step in any direction. Step onto the Star!",
+        pieces: [{ type: 'k', color: 'w', r: 4, c: 4 }],
+        star: { r: 3, c: 5 }
+      },
+      {
+        piece: 'k',
+        title: "Challenge 8: The King's Safety Drill!",
+        desc: "Uh-oh! The dark Rook is looking straight down the pink column. Take ONE step off that line to the Star!",
+        pieces: [{ type: 'k', color: 'w', r: 6, c: 4 }, { type: 'r', color: 'b', r: 0, c: 4 }],
+        star: { r: 6, c: 3 },
+        danger: { col: 4 }
+      }
+    ];
+
+    // =========================================================================
+    // 5. THREE.JS 3D SCENE, PROCEDURAL CARTOON PIECES & ANIMATIONS
+    // =========================================================================
+    const Scene3D = {
+      scene: null,
+      camera: null,
+      renderer: null,
+      raycaster: new THREE.Raycaster(),
+      mouse: new THREE.Vector2(),
+
+      // Camera orbit state
+      camTheta: 0,
+      camPhi: 0.72,
+      camRadius: 12.2,
+      targetTheta: 0,
+      targetPhi: 0.72,
+      targetRadius: 12.2,
+      isDragging: false,
+      dragMoved: false,
+      lastPointer: { x: 0, y: 0 },
+
+      // Board & Piece references
+      squareMeshes: [],
+      highlightMeshes: [],
+      pieceMeshes: new Map(), // id -> THREE.Group
+      starMesh: null,
+      particles: [],
+      activeAnims: [],
+      flyingOutPieces: [],
+      selectedPieceId: null,
+      clock: new THREE.Clock(),
+
+      quality: 'high',        // 'high' | 'low' (picked automatically, grown-ups can change it)
+      pieceStyle: 'real',     // 'real' (photo-real set) | 'cartoon' (Leo's original characters)
+      templates: null,        // loaded photo-real piece templates
+      boardModel: null,
+      hitProxies: [],
+
+      init() {
+        const container = document.getElementById('canvas-container');
+        this.scene = new THREE.Scene();
+
+        // Camera
+        this.camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 120);
+        this.fitCameraToScreen();
+        this.updateCameraPosition(true);
+
+        // Renderer: filmic tone mapping + sRGB for photo-real materials
+        this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.05;
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFShadowMap;
+        container.appendChild(this.renderer.domElement);
+        this.applyQuality();
+
+        // Image-based lighting: a soft studio room baked into an environment map
+        const pmrem = new THREE.PMREMGenerator(this.renderer);
+        this.scene.environment = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+        this.scene.environmentIntensity = 0.85;
+
+        // Gentle key light for crisp shadows under the pieces
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0x86efac, 0.35);
+        this.scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xfff6e5, 1.6);
+        dirLight.position.set(6, 14, 8);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.set(2048, 2048);
+        dirLight.shadow.camera.near = 2;
+        dirLight.shadow.camera.far = 35;
+        const d = 7;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        dirLight.shadow.bias = -0.0004;
+        dirLight.shadow.normalBias = 0.02;
+        this.dirLight = dirLight;
+        this.scene.add(dirLight);
+
+        // Soft table under the board so shadows land somewhere
+        const table = new THREE.Mesh(
+          new THREE.CircleGeometry(40, 64),
+          new THREE.MeshStandardMaterial({ color: 0xe8dcc4, roughness: 0.9 })
+        );
+        table.rotation.x = -Math.PI / 2;
+        table.position.y = -0.62;
+        table.receiveShadow = true;
+        this.scene.add(table);
+
+        this.buildSquares();
+        this.buildFallbackBoard();
+        this.buildCoordinates();
+        this.buildFloatingClouds();
+        this.bindEvents();
+      },
+
+      // Pick a quality level from the device; grown-ups can override it
+      autoQuality() {
+        const saved = localStorage.getItem('rc-quality');
+        if (saved === 'high' || saved === 'low') return saved;
+        const cores = navigator.hardwareConcurrency || 4;
+        const mem = navigator.deviceMemory || 4;
+        return (cores >= 6 && mem >= 4) ? 'high' : 'low';
+      },
+
+      applyQuality() {
+        const hi = this.quality === 'high';
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, hi ? 2 : 1.25));
+        this.renderer.shadowMap.enabled = true;
+        if (this.dirLight) {
+          const size = hi ? 2048 : 1024;
+          if (this.dirLight.shadow.mapSize.x !== size) {
+            this.dirLight.shadow.mapSize.set(size, size);
+            if (this.dirLight.shadow.map) { this.dirLight.shadow.map.dispose(); this.dirLight.shadow.map = null; }
+          }
+        }
+        // Glass pawn tops: real refraction on fast tablets, a cheaper see-through gloss on slower ones
+        if (this.templates) {
+          for (const m of this.templates.glassMats) {
+            m.transmission = hi ? m.userData.transmission : 0;
+            m.transparent = !hi;
+            m.opacity = hi ? 1 : 0.82;
+            m.needsUpdate = true;
+          }
+        }
+      },
+
+      // Portrait tablets need the camera further back so the whole board fits
+      fitCameraToScreen() {
+        const aspect = window.innerWidth / window.innerHeight;
+        const halfH = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+        // Far enough that the board (about 12 units wide with its frame) fits across the screen
+        this.screenRadius = Math.max(14.6, 6.1 / (halfH * aspect));
+        this.targetRadius = this.screenRadius * (this.presetScale || 1);
+        // Portrait screens look a little more from above, so the board stands taller
+        this.basePhi = aspect >= 1 ? 0.72 : 0.5;
+        this.lookShift = aspect >= 1 ? 0 : 2.4;
+        if (!this.presetName || this.presetName === 'standard') this.targetPhi = this.basePhi;
+      },
+
+      boardToWorld(r, c) {
+        return new THREE.Vector3(c - 3.5, 0, r - 3.5);
+      },
+
+      // Invisible tap targets, one per square (the board you see is the photo-real model)
+      buildSquares() {
+        const sqGeo = new THREE.PlaneGeometry(1, 1);
+        const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+        this.squareMeshes = [];
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const sq = new THREE.Mesh(sqGeo, hitMat);
+            sq.rotation.x = -Math.PI / 2;
+            sq.position.set(c - 3.5, 0.01, r - 3.5);
+            sq.userData = { isSquare: true, r, c };
+            this.scene.add(sq);
+            this.squareMeshes.push(sq);
+          }
+        }
+      },
+
+      // Painted wooden board, used until (or if) the photo-real board loads, and for cartoon style
+      buildFallbackBoard() {
+        const boardGroup = new THREE.Group();
+
+        const frame = new THREE.Mesh(
+          new THREE.BoxGeometry(9.2, 0.55, 9.2),
+          new THREE.MeshStandardMaterial({ color: 0x7c3f12, roughness: 0.5, metalness: 0.05 })
+        );
+        frame.position.y = -0.3;
+        frame.receiveShadow = true;
+        frame.castShadow = true;
+        boardGroup.add(frame);
+
+        // Gold trim sits UNDER the squares (in the old version it covered them, hiding the checks)
+        const trim = new THREE.Mesh(
+          new THREE.BoxGeometry(8.5, 0.06, 8.5),
+          new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.3, metalness: 0.6 })
+        );
+        trim.position.y = -0.06;
+        boardGroup.add(trim);
+
+        const lightMat = new THREE.MeshStandardMaterial({ color: 0xf6e7c8, roughness: 0.45 });
+        const darkMat = new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 0.5 });
+        const sqGeo = new THREE.BoxGeometry(1, 0.1, 1);
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const isLight = (r + c) % 2 === 0;
+            const sq = new THREE.Mesh(sqGeo, isLight ? lightMat : darkMat);
+            sq.position.set(c - 3.5, -0.05, r - 3.5);
+            sq.receiveShadow = true;
+            boardGroup.add(sq);
+          }
+        }
+        this.fallbackBoard = boardGroup;
+        this.scene.add(boardGroup);
+      },
+
+      // Load the photo-real Khronos "A Beautiful Game" set (CC BY 4.0) and turn it into piece templates
+      async loadRealSet() {
+        const loader = new THREE.GLTFLoader();
+        loader.setMeshoptDecoder(THREE.MeshoptDecoder);
+        const gltf = await loader.loadAsync('assets/chess-set.glb', (e) => {
+          if (e.total) GameApp.setLoading(Math.round((e.loaded / e.total) * 100));
+        });
+        const root = gltf.scene;
+        root.updateMatrixWorld(true);
+        const SCALE = 16; // one square is 0.0625 m in the model and 1 unit here
+        const byName = (n) => root.getObjectByName(n);
+        const glassMats = [];
+
+        const makeTemplate = (names) => {
+          const g = new THREE.Group();
+          for (const n of names) {
+            const src = byName(n);
+            src.traverse((o) => {
+              if (!o.isMesh) return;
+              const m = new THREE.Mesh(o.geometry, o.material);
+              m.applyMatrix4(o.matrixWorld);
+              m.castShadow = true;
+              m.receiveShadow = true;
+              if (o.material.transmission > 0 && !glassMats.includes(o.material)) {
+                o.material.userData.transmission = o.material.transmission;
+                glassMats.push(o.material);
+              }
+              g.add(m);
+            });
+          }
+          // Centre on its square and stand it on y = 0
+          const box = new THREE.Box3().setFromObject(g);
+          const centre = box.getCenter(new THREE.Vector3());
+          const wrap = new THREE.Group();
+          g.position.set(-centre.x, -box.min.y, -centre.z);
+          wrap.add(g);
+          wrap.scale.setScalar(SCALE);
+          wrap.userData.height = (box.max.y - box.min.y) * SCALE;
+          wrap.userData.radius = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * SCALE / 2;
+          return wrap;
+        };
+
+        const t = { w: {}, b: {} };
+        t.w.k = makeTemplate(['King_W']);          t.b.k = makeTemplate(['King_B']);
+        t.w.q = makeTemplate(['Queen_W']);         t.b.q = makeTemplate(['Queen_B']);
+        t.w.r = makeTemplate(['Castle_W1']);       t.b.r = makeTemplate(['Castle_B1']);
+        t.w.n = makeTemplate(['Knight_W1']);       t.b.n = makeTemplate(['Knight_B1']);
+        t.w.b = makeTemplate(['Bishop_W1']);       t.b.b = makeTemplate(['Bishop_B1']);
+        t.w.p = makeTemplate(['Pawn_Body_W1']);    t.b.p = makeTemplate(['Pawn_Body_B1']);
+        t.glassMats = glassMats;
+
+        // The model's own board: real wood and inlaid checks
+        const boardSrc = byName('Chessboard');
+        const board = new THREE.Group();
+        boardSrc.traverse((o) => {
+          if (!o.isMesh) return;
+          const m = new THREE.Mesh(o.geometry, o.material);
+          m.applyMatrix4(o.matrixWorld);
+          m.receiveShadow = true;
+          m.castShadow = true;
+          board.add(m);
+        });
+        const bb = new THREE.Box3().setFromObject(board);
+        board.scale.setScalar(SCALE);
+        board.position.y = -bb.max.y * SCALE + 0.005;
+        this.boardTopOffset = 0;
+        this.templates = t;
+        this.boardModel = board;
+        this.applyQuality();
+        this.setPieceStyle(this.pieceStyle);
+      },
+
+      setPieceStyle(style) {
+        this.pieceStyle = style;
+        const useReal = style === 'real' && this.templates;
+        if (this.boardModel) {
+          if (useReal && !this.boardModel.parent) this.scene.add(this.boardModel);
+          if (!useReal && this.boardModel.parent) this.scene.remove(this.boardModel);
+        }
+        this.fallbackBoard.visible = !useReal;
+        if (GameApp.engine) this.syncBoard(GameApp.engine);
+      },
+
+      buildFloatingClouds() {
+        const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true });
+        const positions = [
+          [-10, -2, -10], [11, -1.5, -9], [-12, -2.5, 6], [10, -2, 8]
+        ];
+        positions.forEach(([x, y, z]) => {
+          const g = new THREE.Group();
+          const s1 = new THREE.Mesh(new THREE.SphereGeometry(1.4, 10, 10), cloudMat);
+          const s2 = new THREE.Mesh(new THREE.SphereGeometry(1.0, 10, 10), cloudMat);
+          s2.position.set(1.1, -0.2, 0.2);
+          const s3 = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 10), cloudMat);
+          s3.position.set(-1.1, -0.2, -0.1);
+          g.add(s1, s2, s3);
+          g.position.set(x, y, z);
+          this.scene.add(g);
+        });
+      },
+
+      createPieceMesh(type, color, id) {
+        const useReal = this.pieceStyle === 'real' && this.templates;
+        const group = useReal ? this.createRealPiece(type, color, id) : this.createCartoonPiece(type, color, id);
+        // Simple invisible tap target, much cheaper to hit-test than the detailed model
+        const h = useReal ? this.templates[color][type].userData.height : 1.4;
+        const proxy = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.4, 0.4, h, 10),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        proxy.position.y = h / 2;
+        proxy.userData.isProxy = true;
+        group.add(proxy);
+        group.userData.proxy = proxy;
+        return group;
+      },
+
+      createRealPiece(type, color, id) {
+        const group = new THREE.Group();
+        const model = this.templates[color][type].clone();
+        // Knights look towards the other army
+        if (type === 'n') model.rotation.y = color === 'w' ? Math.PI : 0;
+        group.add(model);
+        group.userData = {
+          isPiece: true, id, type, color, baseY: 0,
+          idleOffset: Math.random() * Math.PI * 2
+        };
+        return group;
+      },
+
+      // Procedural 3D Cartoon Piece Builder (the original Royal Chuckles characters)
+      createCartoonPiece(type, color, id) {
+        const group = new THREE.Group();
+        const isWhite = color === 'w';
+
+        const mainColor = isWhite ? 0xfffbeb : 0x4f46e5;      // Warm Ivory vs Royal Berry/Blue
+        const accentColor = isWhite ? 0xf59e0b : 0xf472b6;    // Gold vs Bright Berry Pink
+        const darkAccent = isWhite ? 0x92400e : 0x312e81;
+
+        const bodyMat = new THREE.MeshStandardMaterial({ color: mainColor, roughness: 0.35, metalness: 0.08 });
+        const accentMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.3, metalness: 0.35 });
+        const darkMat = new THREE.MeshStandardMaterial({ color: darkAccent, roughness: 0.4 });
+        const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+        const pupilMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1 });
+
+        // Base pedestal for all pieces
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.4, 0.14, 18), accentMat);
+        base.position.y = 0.07;
+        base.castShadow = true;
+        base.receiveShadow = true;
+        group.add(base);
+
+        // Helper to attach expressive cartoon eyes
+        const addFace = (yPos, zPos, eyeScale = 1.0, browStyle = 'normal') => {
+          const faceGroup = new THREE.Group();
+          faceGroup.position.set(0, yPos, zPos);
+
+          const eyeGeo = new THREE.SphereGeometry(0.075 * eyeScale, 12, 12);
+          const pupilGeo = new THREE.SphereGeometry(0.042 * eyeScale, 10, 10);
+
+          const leftEye = new THREE.Mesh(eyeGeo, eyeWhiteMat);
+          leftEye.position.set(-0.11 * eyeScale, 0, 0);
+          const rightEye = new THREE.Mesh(eyeGeo, eyeWhiteMat);
+          rightEye.position.set(0.11 * eyeScale, 0, 0);
+
+          const leftPupil = new THREE.Mesh(pupilGeo, pupilMat);
+          leftPupil.position.set(browStyle === 'sneaky' ? 0.025 : 0, 0, 0.055 * eyeScale);
+          leftEye.add(leftPupil);
+
+          const rightPupil = new THREE.Mesh(pupilGeo, pupilMat);
+          rightPupil.position.set(browStyle === 'sneaky' ? 0.025 : 0, 0, 0.055 * eyeScale);
+          rightEye.add(rightPupil);
+
+          faceGroup.add(leftEye, rightEye);
+
+          // Eyebrows
+          const browGeo = new THREE.BoxGeometry(0.13 * eyeScale, 0.032 * eyeScale, 0.03);
+          const leftBrow = new THREE.Mesh(browGeo, darkMat);
+          const rightBrow = new THREE.Mesh(browGeo, darkMat);
+          leftBrow.position.set(-0.11 * eyeScale, 0.095 * eyeScale, 0.03);
+          rightBrow.position.set(0.11 * eyeScale, 0.095 * eyeScale, 0.03);
+
+          if (browStyle === 'strict') {
+            leftBrow.rotation.z = -0.35;
+            rightBrow.rotation.z = 0.35;
+          } else if (browStyle === 'sassy') {
+            leftBrow.rotation.z = 0.22;
+            rightBrow.rotation.z = -0.32;
+            rightBrow.position.y += 0.02;
+          } else if (browStyle === 'sneaky') {
+            leftBrow.rotation.z = -0.18;
+            rightBrow.rotation.z = 0.25;
+          }
+
+          faceGroup.add(leftBrow, rightBrow);
+          group.add(faceGroup);
+          group.userData.eyes = [leftEye, rightEye];
+          return faceGroup;
+        };
+
+        if (type === 'p') {
+          // PIP THE TINY: Round cute body + mini knight helmet
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.3, 0.45, 16), bodyMat);
+          body.position.y = 0.36; body.castShadow = true;
+          group.add(body);
+
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), bodyMat);
+          head.position.y = 0.68; head.castShadow = true;
+          group.add(head);
+
+          // Cute helmet cap + plume
+          const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.255, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), accentMat);
+          helmet.position.y = 0.72;
+          group.add(helmet);
+
+          const plume = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), accentMat);
+          plume.position.set(0, 0.99, 0);
+          group.add(plume);
+
+          addFace(0.67, 0.21, 1.05, 'normal');
+        } else if (type === 'r') {
+          // ROCKY THE CASTLE: Chunky tower + battlements
+          const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.32, 0.75, 16), bodyMat);
+          tower.position.y = 0.52; tower.castShadow = true;
+          group.add(tower);
+
+          const topRim = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.16, 16), accentMat);
+          topRim.position.y = 0.94; topRim.castShadow = true;
+          group.add(topRim);
+
+          // 4 Battlement crenels
+          for (let i = 0; i < 4; i++) {
+            const ang = (i * Math.PI) / 2 + Math.PI / 4;
+            const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), bodyMat);
+            merlon.position.set(Math.cos(ang) * 0.21, 1.07, Math.sin(ang) * 0.21);
+            merlon.castShadow = true;
+            group.add(merlon);
+          }
+
+          addFace(0.66, 0.26, 1.12, 'normal');
+        } else if (type === 'n') {
+          // SIR HOP-A-LOT: Cute horse body + sculpted horse head + floppy ears
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.32, 0.55, 16), bodyMat);
+          body.position.y = 0.42; body.castShadow = true;
+          group.add(body);
+
+          const neck = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.35, 0.28), bodyMat);
+          neck.position.set(0, 0.78, 0.02);
+          neck.rotation.x = 0.25;
+          neck.castShadow = true;
+          group.add(neck);
+
+          const snout = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.2, 0.34), bodyMat);
+          snout.position.set(0, 0.88, 0.22);
+          snout.rotation.x = 0.15;
+          snout.castShadow = true;
+          group.add(snout);
+
+          // Floppy ears
+          const earGeo = new THREE.ConeGeometry(0.06, 0.2, 8);
+          const leftEar = new THREE.Mesh(earGeo, accentMat);
+          leftEar.position.set(-0.11, 1.08, -0.02); leftEar.rotation.z = 0.35;
+          const rightEar = new THREE.Mesh(earGeo, accentMat);
+          rightEar.position.set(0.11, 1.08, -0.02); rightEar.rotation.z = -0.35;
+          group.add(leftEar, rightEar);
+
+          // Cute mane
+          const mane = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.36, 0.14), accentMat);
+          mane.position.set(0, 0.86, -0.14);
+          group.add(mane);
+
+          addFace(0.92, 0.24, 0.95, 'normal');
+        } else if (type === 'b') {
+          // BISH THE DIAGONAL: Slim body + tall pointy mitre hat
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.31, 0.65, 16), bodyMat);
+          body.position.y = 0.46; body.castShadow = true;
+          group.add(body);
+
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), bodyMat);
+          head.position.y = 0.84; head.castShadow = true;
+          group.add(head);
+
+          // Tall pointy mitre hat
+          const mitre = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.45, 14), accentMat);
+          mitre.position.y = 1.18; mitre.castShadow = true;
+          group.add(mitre);
+
+          const topBall = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 10), bodyMat);
+          topBall.position.y = 1.42;
+          group.add(topBall);
+
+          addFace(0.84, 0.2, 1.0, 'sneaky');
+        } else if (type === 'q') {
+          // QUEEN SASS: Flared royal gown + sparkling tiara + sassy eyebrows
+          const gown = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.82, 18), bodyMat);
+          gown.position.y = 0.54; gown.castShadow = true;
+          group.add(gown);
+
+          const collar = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.045, 10, 18), accentMat);
+          collar.rotation.x = Math.PI / 2;
+          collar.position.y = 0.82;
+          group.add(collar);
+
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), bodyMat);
+          head.position.y = 1.02; head.castShadow = true;
+          group.add(head);
+
+          // Sparkling Tiara
+          const tiaraBand = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.19, 0.12, 16), accentMat);
+          tiaraBand.position.y = 1.24;
+          group.add(tiaraBand);
+
+          for (let i = 0; i < 5; i++) {
+            const ang = (i / 5) * Math.PI * 2;
+            const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.055), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.4 }));
+            gem.position.set(Math.cos(ang) * 0.18, 1.34, Math.sin(ang) * 0.18);
+            group.add(gem);
+          }
+
+          addFace(1.02, 0.21, 1.02, 'sassy');
+        } else if (type === 'k') {
+          // KING GRUMBLE: Tall golden crown + stern eyebrows + royal mustache + cape
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.34, 0.82, 18), bodyMat);
+          body.position.y = 0.55; body.castShadow = true;
+          group.add(body);
+
+          // Royal Cape
+          const cape = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.68, 0.08), new THREE.MeshStandardMaterial({ color: isWhite ? 0xe11d48 : 0xec4899, roughness: 0.6 }));
+          cape.position.set(0, 0.52, -0.26);
+          cape.rotation.x = 0.18;
+          group.add(cape);
+
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 16), bodyMat);
+          head.position.y = 1.08; head.castShadow = true;
+          group.add(head);
+
+          // Royal Mustache
+          const stacheL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.06), darkMat);
+          stacheL.position.set(-0.07, 0.99, 0.24); stacheL.rotation.z = 0.2;
+          const stacheR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.06), darkMat);
+          stacheR.position.set(0.07, 0.99, 0.24); stacheR.rotation.z = -0.2;
+          group.add(stacheL, stacheR);
+
+          // Tall Golden Crown + Cross
+          const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 0.22, 16), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.2, metalness: 0.5 }));
+          crown.position.y = 1.36; crown.castShadow = true;
+          group.add(crown);
+
+          const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.2, 0.06), accentMat);
+          crossV.position.y = 1.54;
+          const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.06), accentMat);
+          crossH.position.y = 1.57;
+          group.add(crossV, crossH);
+
+          addFace(1.09, 0.22, 1.0, 'strict');
+        }
+
+        // Face White pieces toward Black (-Z), and Black pieces toward White (+Z)
+        group.rotation.y = isWhite ? Math.PI : 0;
+
+        group.userData = {
+          ...group.userData,
+          isPiece: true,
+          pieceId: id,
+          type,
+          color,
+          baseY: 0,
+          blinkTimer: Math.random() * 4 + 1,
+          idleOffset: Math.random() * Math.PI * 2
+        };
+
+        return group;
+      },
+
+      syncBoard(engine) {
+        // Remove old piece meshes
+        for (const mesh of this.pieceMeshes.values()) {
+          this.scene.remove(mesh);
+        }
+        this.pieceMeshes.clear();
+
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = engine.board[r][c];
+            if (p) {
+              const mesh = this.createPieceMesh(p.type, p.color, p.id);
+              const pos = this.boardToWorld(r, c);
+              mesh.position.set(pos.x, 0, pos.z);
+              mesh.userData.r = r;
+              mesh.userData.c = c;
+              this.scene.add(mesh);
+              this.pieceMeshes.set(p.id, mesh);
+            }
+          }
+        }
+      },
+
+      setAcademyStar(starPos) {
+        if (this.starMesh) {
+          this.scene.remove(this.starMesh);
+          this.starMesh = null;
+        }
+        if (!starPos) return;
+
+        const g = new THREE.Group();
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0xfacc15,
+          emissive: 0xf59e0b,
+          emissiveIntensity: 0.55,
+          roughness: 0.2,
+          metalness: 0.4
+        });
+        const oct = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), mat);
+        oct.scale.set(1, 1.2, 0.5);
+        g.add(oct);
+
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.32, 0.44, 24),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a, side: THREE.DoubleSide })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = -0.45;
+        g.add(ring);
+
+        const pos = this.boardToWorld(starPos.r, starPos.c);
+        g.position.set(pos.x, 0.5, pos.z);
+        g.userData.lift = starPos.lift || 0;
+        ring.position.y = -0.45 - g.userData.lift;
+        this.scene.add(g);
+        this.starMesh = g;
+      },
+
+      // Pink "danger" tint on squares a piece is attacking (King's safety drill)
+      setDanger(squares) {
+        for (const m of (this.dangerMeshes || [])) this.scene.remove(m);
+        this.dangerMeshes = [];
+        const mat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.38, depthWrite: false });
+        const geo = new THREE.PlaneGeometry(0.96, 0.96);
+        for (const { r, c } of squares) {
+          const m = new THREE.Mesh(geo, mat);
+          m.rotation.x = -Math.PI / 2;
+          const p = this.boardToWorld(r, c);
+          m.position.set(p.x, 0.018, p.z);
+          this.scene.add(m);
+          this.dangerMeshes.push(m);
+        }
+      },
+
+      // Dotted route (like a treasure map) showing how a piece travels
+      showRoute(points) {
+        this.clearRoute();
+        const dotGeo = new THREE.CircleGeometry(0.07, 14);
+        const mat = new THREE.MeshBasicMaterial({ color: 0x7c2d12, transparent: true, opacity: 0.85, depthWrite: false });
+        const g = new THREE.Group();
+        for (let i = 0; i < points.length - 1; i++) {
+          const a = this.boardToWorld(points[i].r, points[i].c);
+          const b = this.boardToWorld(points[i + 1].r, points[i + 1].c);
+          const len = a.distanceTo(b);
+          const n = Math.max(2, Math.round(len / 0.26));
+          for (let k = 0; k <= n; k++) {
+            if (i > 0 && k === 0) continue;
+            const d = new THREE.Mesh(dotGeo, mat);
+            d.rotation.x = -Math.PI / 2;
+            d.position.lerpVectors(a, b, k / n);
+            d.position.y = 0.022;
+            g.add(d);
+          }
+        }
+        this.routeGroup = g;
+        this.scene.add(g);
+      },
+
+      clearRoute() {
+        if (this.routeGroup) { this.scene.remove(this.routeGroup); this.routeGroup = null; }
+      },
+
+      // a–h and 1–8 painted round the board edge, so grown-ups and kids can name squares
+      buildCoordinates() {
+        const make = (text) => {
+          const cv = document.createElement('canvas');
+          cv.width = cv.height = 64;
+          const g = cv.getContext('2d');
+          g.font = 'bold 44px Fredoka, Nunito, sans-serif';
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.fillStyle = '#fff7d6';
+          g.shadowColor = 'rgba(0,0,0,.55)';
+          g.shadowBlur = 6;
+          g.fillText(text, 32, 34);
+          const tex = new THREE.CanvasTexture(cv);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          const m = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.42, 0.42),
+            new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false })
+          );
+          m.rotation.x = -Math.PI / 2;
+          return m;
+        };
+        const g = new THREE.Group();
+        for (let i = 0; i < 8; i++) {
+          const file = make('abcdefgh'[i]);
+          file.position.set(i - 3.5, 0.03, 4.36);
+          g.add(file);
+          const rank = make(String(8 - i));
+          rank.position.set(-4.36, 0.03, i - 3.5);
+          g.add(rank);
+        }
+        this.coordGroup = g;
+        this.scene.add(g);
+      },
+
+      clearHighlights() {
+        for (const h of this.highlightMeshes) {
+          this.scene.remove(h);
+        }
+        this.highlightMeshes = [];
+      },
+
+      showHighlights(selectedPos, legalMoves, hintMove = null) {
+        this.clearHighlights();
+
+        const addMarker = (r, c, colorHex, isRing = false, isPulse = false) => {
+          const geo = isRing
+            ? new THREE.RingGeometry(0.32, 0.46, 28)
+            : new THREE.CircleGeometry(0.26, 24);
+          const mat = new THREE.MeshBasicMaterial({
+            color: colorHex,
+            transparent: true,
+            opacity: 0.82,
+            side: THREE.DoubleSide
+          });
+          const mesh = new THREE.Mesh(geo, mat);
+          const pos = this.boardToWorld(r, c);
+          mesh.rotation.x = -Math.PI / 2;
+          mesh.position.set(pos.x, 0.025, pos.z);
+          mesh.userData = { isPulse, baseScale: 1 };
+          this.scene.add(mesh);
+          this.highlightMeshes.push(mesh);
+        };
+
+        if (selectedPos) {
+          addMarker(selectedPos.r, selectedPos.c, 0xfacc15, true, false);
+        }
+
+        for (const m of legalMoves) {
+          if (m.capture) {
+            addMarker(m.toR, m.toC, 0xf43f5e, true, true); // Pulsing coral-red
+          } else {
+            addMarker(m.toR, m.toC, 0x22c55e, false, false); // Glowing green
+          }
+        }
+
+        if (hintMove) {
+          addMarker(hintMove.fromR, hintMove.fromC, 0x38bdf8, true, true);
+          addMarker(hintMove.toR, hintMove.toC, 0xf59e0b, true, true);
+        }
+      },
+
+      animateMove(pieceId, pieceType, fromR, fromC, toR, toC, onComplete) {
+        const mesh = this.pieceMeshes.get(pieceId);
+        if (!mesh) { if (onComplete) onComplete(); return; }
+
+        const start = this.boardToWorld(fromR, fromC);
+        const end = this.boardToWorld(toR, toC);
+        const duration = pieceType === 'k' ? 0.55 : pieceType === 'n' ? 0.58 : 0.42;
+
+        // Play piece-specific sound
+        if (pieceType === 'n') SoundEngine.play('boing');
+        else if (pieceType === 'q') SoundEngine.play('sparkle');
+        else if (pieceType === 'r') SoundEngine.play('thump');
+        else SoundEngine.play('swoosh');
+
+        mesh.userData.r = toR;
+        mesh.userData.c = toC;
+
+        this.activeAnims.push({
+          mesh,
+          pieceType,
+          start,
+          end,
+          elapsed: 0,
+          duration,
+          onComplete
+        });
+      },
+
+      animateCapture(capturedId) {
+        const mesh = this.pieceMeshes.get(capturedId);
+        if (!mesh) return;
+        this.pieceMeshes.delete(capturedId);
+
+        SoundEngine.play('capture');
+        this.spawnConfetti(mesh.position.clone().add(new THREE.Vector3(0, 0.6, 0)), 22);
+
+        this.flyingOutPieces.push({
+          mesh,
+          vel: new THREE.Vector3((Math.random() - 0.5) * 6, 7.5, (Math.random() - 0.5) * 6),
+          rotVel: new THREE.Vector3(8, 10, 8),
+          life: 0.9
+        });
+      },
+
+      spawnConfetti(origin, count = 18) {
+        if (this.quiet) count = Math.min(count, 6);
+        const colors = [0xfacc15, 0xf472b6, 0x38bdf8, 0x4ade80, 0xfb923c, 0xc084fc];
+        const geo = new THREE.OctahedronGeometry(0.08, 0);
+        for (let i = 0; i < count; i++) {
+          const mat = new THREE.MeshBasicMaterial({ color: colors[i % colors.length] });
+          const p = new THREE.Mesh(geo, mat);
+          p.position.copy(origin);
+          this.scene.add(p);
+          this.particles.push({
+            mesh: p,
+            vel: new THREE.Vector3((Math.random() - 0.5) * 4.5, Math.random() * 4 + 2, (Math.random() - 0.5) * 4.5),
+            life: 0.7 + Math.random() * 0.4
+          });
+        }
+      },
+
+      setCameraPreset(preset) {
+        SoundEngine.play('click');
+        this.presetName = preset;
+        if (preset === 'standard') {
+          this.targetTheta = this.sideTheta || 0;
+          this.targetPhi = this.basePhi || 0.72;
+          this.presetScale = 1;
+        } else if (preset === 'top') {
+          this.targetTheta = this.sideTheta || 0;
+          this.targetPhi = 0.14;
+          this.presetScale = 1.05;
+        } else if (preset === 'closeup') {
+          this.targetTheta = (this.sideTheta || 0) + 0.45;
+          this.targetPhi = 0.92;
+          this.presetScale = 0.7;
+        }
+        this.targetRadius = this.screenRadius * this.presetScale;
+      },
+
+      turnBoard(dir) {
+        SoundEngine.play('click');
+        this.targetTheta += dir * Math.PI / 4;
+      },
+
+      // Two-player mode: swing the camera round to whoever's turn it is
+      faceSide(color) {
+        this.sideTheta = color === 'b' ? Math.PI : 0;
+        // take the short way round
+        const diff = this.sideTheta - this.targetTheta;
+        this.targetTheta += Math.atan2(Math.sin(diff), Math.cos(diff));
+        this.sideTheta = this.targetTheta;
+      },
+
+      updateCameraPosition(instant = false) {
+        if (instant) {
+          this.camTheta = this.targetTheta;
+          this.camPhi = this.targetPhi;
+          this.camRadius = this.targetRadius;
+        } else {
+          this.camTheta += (this.targetTheta - this.camTheta) * 0.08;
+          this.camPhi += (this.targetPhi - this.camPhi) * 0.1;
+          this.camRadius += (this.targetRadius - this.camRadius) * 0.1;
+        }
+        const x = this.camRadius * Math.sin(this.camPhi) * Math.sin(this.camTheta);
+        const y = this.camRadius * Math.cos(this.camPhi);
+        const z = this.camRadius * Math.sin(this.camPhi) * Math.cos(this.camTheta);
+        this.camera.position.set(x, Math.max(1.5, y), z);
+        // On portrait screens aim a little in front of the board's centre, which lifts the board up the screen
+        // and leaves room for the lesson card underneath
+        const lz = this.lookShift || 0;
+        this.camera.lookAt(Math.sin(this.camTheta) * lz, 0, Math.cos(this.camTheta) * lz);
+      },
+
+      bindEvents() {
+        const dom = this.renderer.domElement;
+        const pointers = new Map();
+        let pinchStart = 0, radiusStart = 0;
+
+        dom.addEventListener('pointerdown', (e) => {
+          SoundEngine.init();
+          dom.setPointerCapture(e.pointerId);
+          pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (pointers.size === 1) {
+            this.isDragging = true;
+            this.dragMoved = false;
+            this.lastPointer = { x: e.clientX, y: e.clientY };
+            this.downAt = { x: e.clientX, y: e.clientY };
+          } else if (pointers.size === 2) {
+            const [p1, p2] = [...pointers.values()];
+            pinchStart = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+            radiusStart = this.targetRadius;
+            this.dragMoved = true;
+          }
+        });
+        dom.addEventListener('pointermove', (e) => {
+          if (!pointers.has(e.pointerId)) return;
+          pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (pointers.size === 2) {
+            const [p1, p2] = [...pointers.values()];
+            const dist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+            if (pinchStart > 0) this.targetRadius = Math.max(6.5, Math.min(26, radiusStart * pinchStart / dist));
+            return;
+          }
+          if (!this.isDragging) return;
+          const dx = e.clientX - this.lastPointer.x;
+          const dy = e.clientY - this.lastPointer.y;
+          // A small wobble of the finger is still a tap
+          if (Math.hypot(e.clientX - this.downAt.x, e.clientY - this.downAt.y) > 12) this.dragMoved = true;
+          if (this.dragMoved) {
+            this.targetTheta -= dx * 0.007;
+            this.targetPhi = Math.max(0.14, Math.min(1.2, this.targetPhi - dy * 0.006));
+          }
+          this.lastPointer = { x: e.clientX, y: e.clientY };
+        });
+        const end = (e) => {
+          const wasSingle = pointers.size === 1;
+          pointers.delete(e.pointerId);
+          if (wasSingle && this.isDragging && !this.dragMoved && e.type === 'pointerup') {
+            this.handleBoardClick(e.clientX, e.clientY);
+          }
+          if (pointers.size === 0) this.isDragging = false;
+        };
+        dom.addEventListener('pointerup', end);
+        dom.addEventListener('pointercancel', end);
+
+        dom.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          this.targetRadius = Math.max(6.5, Math.min(26, this.targetRadius + e.deltaY * 0.01));
+        }, { passive: false });
+
+        window.addEventListener('resize', () => {
+          this.camera.aspect = window.innerWidth / window.innerHeight;
+          this.camera.updateProjectionMatrix();
+          this.renderer.setSize(window.innerWidth, window.innerHeight);
+          this.fitCameraToScreen();
+        });
+      },
+
+      handleBoardClick(clientX, clientY) {
+        SoundEngine.init();
+        const rect = this.renderer.domElement.getBoundingClientRect();
+        this.mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        this.mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        this.raycaster.setFromCamera(this.mouse, this.camera);
+
+        // 1) What square is under the finger on the board itself?
+        let square = null;
+        const sqHits = this.raycaster.intersectObjects(this.squareMeshes);
+        if (sqHits.length > 0) square = sqHits[0].object.userData;
+
+        // 2) Which piece does the child actually SEE under the finger? Cheap cylinders find the
+        //    candidates, then the detailed model decides, so a pawn peeking out behind a king works.
+        let piece = null;
+        const proxies = Array.from(this.pieceMeshes.values()).map(m => m.userData.proxy).filter(Boolean);
+        const candidates = this.raycaster.intersectObjects(proxies, false).map(h => h.object.parent);
+        let best = Infinity;
+        for (const group of candidates) {
+          const parts = [];
+          group.traverse(o => { if (o.isMesh && !o.userData.isProxy) parts.push(o); });
+          const hit = this.raycaster.intersectObjects(parts, false)[0];
+          if (hit && hit.distance < best) { best = hit.distance; piece = group.userData; }
+        }
+
+        // 3) A glowing destination square wins over one of your own pieces standing in front of it
+        const sel = GameApp.selected;
+        if (sel && square && GameApp.legalMoves.some(m => m.toR === square.r && m.toC === square.c)) {
+          const own = piece && GameApp.engine.board[piece.r][piece.c];
+          if (!own || own.color === sel.piece.color) { GameApp.onSquareOrPieceClicked(square.r, square.c); return; }
+        }
+        if (piece) { GameApp.onSquareOrPieceClicked(piece.r, piece.c); return; }
+        if (square) GameApp.onSquareOrPieceClicked(square.r, square.c);
+      },
+
+      animate() {
+        requestAnimationFrame(() => this.animate());
+        const dt = Math.min(this.clock.getDelta(), 0.05);
+        const time = this.clock.getElapsedTime();
+
+        this.updateCameraPosition();
+
+        // 1. Update Active Move Animations
+        for (let i = this.activeAnims.length - 1; i >= 0; i--) {
+          const a = this.activeAnims[i];
+          a.elapsed += dt;
+          const t = Math.min(1, a.elapsed / a.duration);
+          const ease = t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t;
+
+          a.mesh.position.lerpVectors(a.start, a.end, ease);
+
+          // Piece-specific movement flair!
+          if (a.pieceType === 'n') {
+            // High parabolic BOING jump + squash-and-stretch
+            a.mesh.position.y = Math.sin(t * Math.PI) * 2.1;
+            const stretch = t > 0.85 ? 1 - Math.sin((t - 0.85) / 0.15 * Math.PI) * 0.25 : 1 + Math.sin(t * Math.PI) * 0.15;
+            a.mesh.scale.set(1 / Math.sqrt(stretch), stretch, 1 / Math.sqrt(stretch));
+          } else if (a.pieceType === 'p') {
+            a.mesh.position.y = Math.sin(t * Math.PI) * 0.55;
+          } else if (a.pieceType === 'q') {
+            a.mesh.position.y = Math.sin(t * Math.PI) * 0.18;
+            if (Math.random() < 0.45) {
+              this.spawnConfetti(a.mesh.position.clone().add(new THREE.Vector3(0, 0.3, 0)), 1);
+            }
+          } else if (a.pieceType === 'b') {
+            // Bishop leans into its slanty slide
+            a.mesh.position.y = Math.sin(t * Math.PI) * 0.2;
+            a.mesh.rotation.x = Math.sin(t * Math.PI) * 0.12 * Math.sign(a.end.z - a.start.z || 1);
+          } else if (a.pieceType === 'r') {
+            // Locomotive slide with small bounce-stop
+            a.mesh.position.y = t > 0.85 ? Math.sin((t - 0.85) / 0.15 * Math.PI) * 0.12 : 0;
+          } else if (a.pieceType === 'k') {
+            // Pompous slow march
+            a.mesh.position.y = Math.sin(t * Math.PI) * 0.22;
+            a.mesh.rotation.z = Math.sin(t * Math.PI * 2) * 0.1;
+          } else {
+            a.mesh.position.y = Math.sin(t * Math.PI) * 0.25;
+          }
+
+          if (t >= 1) {
+            a.mesh.position.copy(a.end);
+            a.mesh.scale.set(1, 1, 1);
+            a.mesh.rotation.z = 0;
+            a.mesh.rotation.x = 0;
+            this.activeAnims.splice(i, 1);
+            if (a.onComplete) a.onComplete();
+          }
+        }
+
+        // 2. Idle Animations, Blinking & Check Shiver
+        const inCheckColor = GameApp.mode !== 'academy' && GameApp.engine.isInCheck(GameApp.engine.turn) ? GameApp.engine.turn : null;
+
+        for (const [id, mesh] of this.pieceMeshes.entries()) {
+          const isAnimating = this.activeAnims.some(a => a.mesh === mesh);
+          if (isAnimating) continue;
+
+          const u = mesh.userData;
+          const isSelected = (id === this.selectedPieceId);
+
+          // Selected piece hops excitedly!
+          if (isSelected) {
+            mesh.position.y = this.quiet ? 0.25 : Math.abs(Math.sin(time * 6)) * 0.35 + 0.06;
+            mesh.scale.set(1.06, 1.06, 1.06);
+            if (!this.quiet) mesh.rotation.y += dt * 1.2;
+          } else if (this.quiet) {
+            mesh.scale.set(1, 1, 1);
+            mesh.position.y = 0;
+            mesh.rotation.set(0, 0, 0);
+          } else {
+            mesh.scale.set(1, 1, 1);
+            // Gentle character-specific idle
+            if (u.type === 'n') {
+              mesh.position.y = Math.abs(Math.sin(time * 2.5 + u.idleOffset)) * 0.06;
+            } else {
+              mesh.position.y = Math.sin(time * 2 + u.idleOffset) * 0.02;
+            }
+
+            // Every piece sways a little, each out of step with its neighbours
+            mesh.rotation.y = Math.sin(time * 1.6 + u.idleOffset) * 0.06;
+            mesh.rotation.x = Math.cos(time * 1.3 + u.idleOffset) * 0.015;
+
+            if (u.type === 'k' && u.color === inCheckColor) {
+              // King shivers in Check!
+              mesh.rotation.z = Math.sin(time * 42) * 0.14;
+            } else if (u.type === 'q') {
+              mesh.rotation.z = Math.sin(time * 1.8 + u.idleOffset) * 0.05;
+            } else if (u.type === 'k') {
+              mesh.rotation.z = Math.sin(time * 1.2 + u.idleOffset) * 0.04;
+            } else {
+              mesh.rotation.z = 0;
+            }
+          }
+
+          // Periodic Eye Blinking
+          if (u.eyes) {
+            u.blinkTimer -= dt;
+            if (u.blinkTimer <= 0) {
+              u.eyes.forEach(e => e.scale.y = 0.12);
+              if (u.blinkTimer <= -0.14) {
+                u.eyes.forEach(e => e.scale.y = 1);
+                u.blinkTimer = 2.5 + Math.random() * 4;
+              }
+            }
+          }
+        }
+
+        // 3. Spin Academy Star
+        if (this.starMesh) {
+          this.starMesh.rotation.y = time * 2.2;
+          this.starMesh.position.y = 0.55 + (this.starMesh.userData.lift || 0) + (this.quiet ? 0 : Math.sin(time * 3.5) * 0.12);
+        }
+
+        // 4. Pulse Highlights
+        for (const h of this.highlightMeshes) {
+          if (h.userData.isPulse) {
+            const s = 1 + Math.sin(time * 6) * 0.12;
+            h.scale.set(s, s, 1);
+          }
+        }
+
+        // 5. Flying Out Captured Pieces
+        for (let i = this.flyingOutPieces.length - 1; i >= 0; i--) {
+          const f = this.flyingOutPieces[i];
+          f.life -= dt;
+          f.vel.y -= 16 * dt;
+          f.mesh.position.addScaledVector(f.vel, dt);
+          f.mesh.rotation.x += f.rotVel.x * dt;
+          f.mesh.rotation.y += f.rotVel.y * dt;
+          if (f.life <= 0) {
+            this.scene.remove(f.mesh);
+            this.flyingOutPieces.splice(i, 1);
+          }
+        }
+
+        // 6. Confetti Particles
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          const p = this.particles[i];
+          p.life -= dt;
+          p.vel.y -= 9.8 * dt;
+          p.mesh.position.addScaledVector(p.vel, dt);
+          p.mesh.rotation.x += 6 * dt;
+          p.mesh.rotation.y += 5 * dt;
+          p.mesh.scale.setScalar(Math.max(0.01, p.life));
+          if (p.life <= 0) {
+            this.scene.remove(p.mesh);
+            this.particles.splice(i, 1);
+          }
+        }
+
+        this.renderer.render(this.scene, this.camera);
+      }
+    };
+
+    // =========================================================================
+    // 6. MAIN GAME CONTROLLER & UI LOGIC
+    // =========================================================================
+    const GameApp = {
+      engine: new ChessEngine(),
+      mode: 'bot', // 'bot' | '2p' | 'academy'
+      botLevel: 'clever',
+      selected: null,
+      legalMoves: [],
+      isBusy: false,
+      pendingPromotionMove: null,
+      speechTimeout: null,
+      academyIndex: 0,
+
+      init() {
+        this.loadSettings();
+        Scene3D.quality = Scene3D.autoQuality();
+        Scene3D.pieceStyle = this.settings.pieceStyle;
+        Scene3D.init();
+        this.populateMeetDrawer();
+        this.applySettingsToUI();
+        this.resetGame();
+        Scene3D.animate();
+        this.startSessionTimer();
+        this.bindGrownUpButton();
+
+        // Photo-real pieces stream in; the cartoon set plays in the meantime
+        this.setLoading(0);
+        Scene3D.loadRealSet()
+          .then(() => this.setLoading(null))
+          .catch((err) => {
+            console.warn('Photo-real set could not load, using cartoon pieces', err);
+            this.setLoading(null);
+          });
+      },
+
+      // Title screen buttons. The tap also unlocks sound and speech on tablets.
+      start(mode) {
+        SoundEngine.init();
+        document.getElementById('title-screen').classList.add('hidden');
+        if (mode === this.mode && mode !== 'academy') { this.resetGame(); return; }
+        this.setMode(mode);
+        if (mode === 'academy') this.showSpeech('o', "Let's meet the pieces one at a time. Tap Show me if you want to watch first.");
+      },
+
+      setLoading(pct) {
+        const el = document.getElementById('loading-chip');
+        if (!el) return;
+        if (pct === null) { el.classList.add('hidden'); return; }
+        el.classList.remove('hidden');
+        document.getElementById('loading-pct').textContent = pct + '%';
+      },
+
+      // ---------- Grown-up corner & settings ----------
+      settings: null,
+      defaultSettings: { voice: true, sfx: true, botLevel: 'sleepy', pieceStyle: 'real', turnBoard: true, sessionMins: 20, quiet: window.matchMedia('(prefers-reduced-motion: reduce)').matches },
+
+      loadSettings() {
+        let saved = {};
+        try { saved = JSON.parse(localStorage.getItem('rc-settings') || '{}'); } catch (e) {}
+        this.settings = Object.assign({}, this.defaultSettings, saved);
+        SoundEngine.voiceEnabled = this.settings.voice;
+        SoundEngine.sfxEnabled = this.settings.sfx;
+        this.botLevel = this.settings.botLevel;
+        Scene3D.quiet = this.settings.quiet;
+      },
+
+      saveSettings() {
+        try { localStorage.setItem('rc-settings', JSON.stringify(this.settings)); } catch (e) {}
+      },
+
+      applySettingsToUI() {
+        document.getElementById('bot-level').value = this.botLevel;
+        this.paintToggle('btn-voice-toggle', SoundEngine.voiceEnabled, '🗣️ Voice', '🔇 Muted', 'bg-emerald-400 text-slate-900');
+        this.paintToggle('btn-sfx-toggle', SoundEngine.sfxEnabled, '🔊 Sounds', '🔈 Off', 'bg-sky-400 text-slate-900');
+        const g = (id) => document.getElementById(id);
+        g('gu-style').value = this.settings.pieceStyle;
+        g('gu-quality').value = Scene3D.quality;
+        g('gu-bot').value = this.botLevel;
+        g('gu-turn').checked = this.settings.turnBoard;
+        g('gu-quiet').checked = this.settings.quiet;
+        g('gu-session').value = String(this.settings.sessionMins);
+      },
+
+      paintToggle(id, on, onText, offText, onClasses) {
+        const btn = document.getElementById(id);
+        btn.textContent = on ? onText : offText;
+        btn.className = 'btn-game px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold ' + (on ? onClasses : 'bg-slate-200 text-slate-500');
+      },
+
+      // Hold the gear for a moment to open it, so little fingers don't wander in by accident
+      bindGrownUpButton() {
+        const btn = document.getElementById('btn-grownup');
+        const ring = document.getElementById('grownup-ring');
+        let timer = null;
+        const start = (e) => {
+          e.preventDefault();
+          ring.style.transition = 'stroke-dashoffset 1.2s linear';
+          ring.style.strokeDashoffset = '0';
+          timer = setTimeout(() => { cancel(); this.openGrownUp(); }, 1200);
+        };
+        const cancel = () => {
+          clearTimeout(timer);
+          ring.style.transition = 'none';
+          ring.style.strokeDashoffset = '100';
+        };
+        btn.addEventListener('pointerdown', start);
+        btn.addEventListener('pointerup', cancel);
+        btn.addEventListener('pointerleave', cancel);
+        btn.addEventListener('pointercancel', cancel);
+        btn.addEventListener('click', () => {
+          this.showSpeech('k', 'Grown-ups only! Hold the gear to open it.');
+        });
+      },
+
+      openGrownUp() {
+        SoundEngine.play('click');
+        this.applySettingsToUI();
+        document.getElementById('grownup-modal').classList.remove('hidden');
+      },
+
+      closeGrownUp() {
+        const g = (id) => document.getElementById(id);
+        const prevStyle = this.settings.pieceStyle;
+        this.settings.pieceStyle = g('gu-style').value;
+        this.settings.turnBoard = g('gu-turn').checked;
+        this.settings.quiet = g('gu-quiet').checked;
+        Scene3D.quiet = this.settings.quiet;
+        this.settings.sessionMins = parseInt(g('gu-session').value, 10) || 0;
+        this.setBotLevel(g('gu-bot').value);
+        const q = g('gu-quality').value;
+        if (q !== Scene3D.quality) {
+          Scene3D.quality = q;
+          try { localStorage.setItem('rc-quality', q); } catch (e) {}
+          Scene3D.applyQuality();
+        }
+        if (prevStyle !== this.settings.pieceStyle) Scene3D.setPieceStyle(this.settings.pieceStyle);
+        this.saveSettings();
+        this.applySettingsToUI();
+        this.startSessionTimer();
+        g('grownup-modal').classList.add('hidden');
+      },
+
+      // Gentle nudge to take a break; never locks the game
+      startSessionTimer() {
+        clearTimeout(this.sessionTimer);
+        const mins = this.settings.sessionMins;
+        if (!mins) return;
+        this.sessionTimer = setTimeout(() => {
+          document.getElementById('break-modal').classList.remove('hidden');
+          this.showSpeech('o', pickRandom(COACH.rest));
+        }, mins * 60 * 1000);
+      },
+
+      closeBreak() {
+        document.getElementById('break-modal').classList.add('hidden');
+        this.startSessionTimer();
+      },
+
+      setMode(newMode) {
+        SoundEngine.play('click');
+        this.mode = newMode;
+
+        // Update mode button styles
+        const btns = {
+          bot: document.getElementById('btn-mode-bot'),
+          '2p': document.getElementById('btn-mode-2p'),
+          academy: document.getElementById('btn-mode-academy')
+        };
+        Object.entries(btns).forEach(([k, el]) => {
+          if (k === newMode) {
+            el.className = 'btn-game px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-500 text-white';
+          } else {
+            el.className = 'btn-game px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-200 text-slate-700';
+          }
+        });
+
+        document.getElementById('bot-level-wrap').style.display = newMode === 'bot' ? 'flex' : 'none';
+        document.getElementById('academy-panel').classList.toggle('hidden', newMode !== 'academy');
+        document.getElementById('captured-panel').classList.toggle('md:flex', newMode !== 'academy');
+
+        if (newMode === 'academy') {
+          this.loadAcademyPuzzle(0);
+        } else {
+          Scene3D.setAcademyStar(null);
+          Scene3D.clearRoute();
+          Scene3D.setDanger([]);
+          this.resetGame();
+        }
+      },
+
+      setBotLevel(level) {
+        this.botLevel = level;
+        this.settings.botLevel = level;
+        this.saveSettings();
+        const sel = document.getElementById('bot-level');
+        if (sel && sel.value !== level) sel.value = level;
+        SoundEngine.play('click');
+      },
+
+      resetGame() {
+        this.isBusy = false;
+        this.selected = null;
+        this.legalMoves = [];
+        Scene3D.selectedPieceId = null;
+        Scene3D.clearHighlights();
+        document.getElementById('gameover-modal').classList.add('hidden');
+
+        if (this.mode === 'academy') {
+          this.loadAcademyPuzzle(this.academyIndex);
+          return;
+        }
+
+        this.engine.reset();
+        Scene3D.faceSide('w');
+        Scene3D.syncBoard(this.engine);
+        this.updateUI();
+        this.showSpeech('o', this.mode === '2p' ? "Light Team goes first. Tap a light piece to see where it can go." : "You are the light pieces. Tap one to see where it can go!");
+      },
+
+      loadAcademyPuzzle(idx) {
+        this.academyIndex = idx % ACADEMY_PUZZLES.length;
+        const puz = ACADEMY_PUZZLES[this.academyIndex];
+        this.isBusy = false;
+        this.selected = null;
+        this.legalMoves = [];
+        Scene3D.selectedPieceId = null;
+        Scene3D.clearHighlights();
+
+        this.engine.loadCustomBoard(puz.pieces, 'w');
+        Scene3D.faceSide('w');
+        Scene3D.syncBoard(this.engine);
+        Scene3D.clearRoute();
+        const occupied = !!this.engine.board[puz.star.r][puz.star.c];
+        Scene3D.setAcademyStar(Object.assign({}, puz.star, { lift: occupied ? 1.3 : 0 }));
+        Scene3D.setDanger(puz.danger ? Array.from({ length: 8 }, (_, r) => ({ r, c: puz.danger.col })).filter(q => !(q.r === puz.pieces[1].r && q.c === puz.pieces[1].c)) : []);
+
+        document.getElementById('academy-progress').textContent = `${this.academyIndex + 1} / ${ACADEMY_PUZZLES.length}`;
+        document.getElementById('academy-title').textContent = puz.title;
+        document.getElementById('academy-desc').textContent = puz.desc;
+        document.getElementById('turn-text').textContent = "🎓 Academy Challenge!";
+        document.getElementById('check-badge').classList.add('hidden');
+
+        const char = CHARACTERS[puz.piece];
+        this.showSpeech(puz.piece, char.lesson.question);
+      },
+
+      // The dotted path a lesson piece takes (Knights go two squares, then turn the corner)
+      academyRoute(puz) {
+        const p = puz.pieces[0];
+        if (puz.piece === 'n') return [{ r: p.r, c: p.c }, { r: puz.star.r, c: p.c }, puz.star];
+        return [{ r: p.r, c: p.c }, puz.star];
+      },
+
+      // "Show me": the piece demonstrates the move along a dotted route, then hops home for the child to try
+      demoAcademy() {
+        if (this.mode !== 'academy' || this.isBusy) return;
+        SoundEngine.play('click');
+        this.loadAcademyPuzzle(this.academyIndex);
+        const puz = ACADEMY_PUZZLES[this.academyIndex];
+        const p = puz.pieces[0];
+        const piece = this.engine.board[p.r][p.c];
+        this.isBusy = true;
+        Scene3D.showRoute(this.academyRoute(puz));
+        this.showSpeech(puz.piece, "Watch me! Follow the dotty path...");
+        setTimeout(() => {
+          Scene3D.animateMove(piece.id, piece.type, p.r, p.c, puz.star.r, puz.star.c, () => {
+            setTimeout(() => {
+              Scene3D.animateMove(piece.id, piece.type, puz.star.r, puz.star.c, p.r, p.c, () => {
+                this.isBusy = false;
+                this.showSpeech(puz.piece, "Your turn! Tap me, then tap the Star.");
+              });
+            }, 900);
+          });
+        }, 700);
+      },
+
+      resetAcademyPuzzle() {
+        SoundEngine.play('click');
+        this.loadAcademyPuzzle(this.academyIndex);
+      },
+
+      nextAcademyPuzzle() {
+        SoundEngine.play('click');
+        this.loadAcademyPuzzle(this.academyIndex + 1);
+      },
+
+      onSquareOrPieceClicked(r, c) {
+        if (this.isBusy) return;
+        if (this.mode === 'bot' && this.engine.turn === 'b') return;
+
+        // Check if clicking a legal destination for currently selected piece
+        if (this.selected) {
+          const move = this.legalMoves.find(m => m.toR === r && m.toC === c);
+          if (move) {
+            if (move.promotion && this.mode !== 'academy') {
+              this.pendingPromotionMove = move;
+              document.getElementById('promotion-modal').classList.remove('hidden');
+              this.showSpeech('o', COACH.promotion);
+              SoundEngine.play('sparkle');
+              return;
+            }
+            this.executeMove(move, 'q');
+            return;
+          }
+        }
+
+        // Otherwise, try selecting a piece of the current turn
+        const piece = this.engine.board[r][c];
+        if (piece && piece.color === this.engine.turn) {
+          SoundEngine.play('click');
+          this.selected = { r, c, piece };
+          Scene3D.selectedPieceId = piece.id;
+          this.legalMoves = this.engine.getLegalMoves(r, c);
+          Scene3D.showHighlights({ r, c }, this.legalMoves);
+
+          const char = CHARACTERS[piece.type];
+          this.showSpeech(piece.type, pickRandom(char.selectLines));
+        } else {
+          this.selected = null;
+          this.legalMoves = [];
+          Scene3D.selectedPieceId = null;
+          Scene3D.clearHighlights();
+        }
+      },
+
+      choosePromotion(promoType) {
+        document.getElementById('promotion-modal').classList.add('hidden');
+        if (this.pendingPromotionMove) {
+          const move = this.pendingPromotionMove;
+          this.pendingPromotionMove = null;
+          this.executeMove(move, promoType);
+        }
+      },
+
+      executeMove(move, promoType = 'q') {
+        this.isBusy = true;
+        this.selected = null;
+        this.legalMoves = [];
+        Scene3D.selectedPieceId = null;
+        Scene3D.clearHighlights();
+
+        const movingPiece = this.engine.board[move.fromR][move.fromC];
+        const snap = this.engine.makeMove(move, promoType);
+
+        // Animate captured piece flying away
+        if (snap.capturedPiece) {
+          Scene3D.animateCapture(snap.capturedPiece.id);
+        }
+
+        // Animate castling rook if castling
+        if (move.castling === 'K') {
+          const rook = this.engine.board[move.fromR][5];
+          if (rook) Scene3D.animateMove(rook.id, 'r', move.fromR, 7, move.fromR, 5);
+        } else if (move.castling === 'Q') {
+          const rook = this.engine.board[move.fromR][3];
+          if (rook) Scene3D.animateMove(rook.id, 'r', move.fromR, 0, move.fromR, 3);
+        }
+
+        // Animate main piece
+        Scene3D.animateMove(movingPiece.id, snap.originalType, move.fromR, move.fromC, move.toR, move.toC, () => {
+          // If promoted, rebuild mesh as the new piece!
+          if (move.promotion) {
+            Scene3D.syncBoard(this.engine);
+            Scene3D.spawnConfetti(Scene3D.boardToWorld(move.toR, move.toC).add(new THREE.Vector3(0, 0.8, 0)), 25);
+            SoundEngine.play('fanfare');
+          }
+
+          // Academy Star check!
+          if (this.mode === 'academy') {
+            const puz = ACADEMY_PUZZLES[this.academyIndex];
+            if (move.toR === puz.star.r && move.toC === puz.star.c) {
+              SoundEngine.play('star');
+              Scene3D.spawnConfetti(Scene3D.boardToWorld(puz.star.r, puz.star.c).add(new THREE.Vector3(0, 0.7, 0)), 36);
+              Scene3D.setAcademyStar(null);
+              Scene3D.clearRoute();
+              this.showSpeech(puz.piece, `You got the Star! ${CHARACTERS[puz.piece].lesson.answer}`);
+              setTimeout(() => {
+                if (this.mode === 'academy') this.loadAcademyPuzzle(this.academyIndex + 1);
+              }, 4200);
+            } else {
+              // Keep turn as white in Academy
+              this.engine.turn = 'w';
+              this.isBusy = false;
+            }
+            return;
+          }
+
+          // Character lines after a move; Olive explains the special rules
+          const mover = CHARACTERS[snap.originalType || movingPiece.type];
+          const childMove = this.mode === '2p' || movingPiece.color === 'w';
+          if (move.castling) {
+            this.showSpeech('o', pickRandom(COACH.castling));
+          } else if (move.enPassant) {
+            this.showSpeech('o', COACH.enPassant[0]);
+          } else if (snap.capturedPiece) {
+            const victim = CHARACTERS[snap.capturedPiece.type];
+            if (victim.capturedLines.length && Math.random() < 0.5) this.showSpeech(snap.capturedPiece.type, pickRandom(victim.capturedLines));
+            else this.showSpeech(snap.originalType || movingPiece.type, pickRandom(mover.captureLines));
+          } else if (movingPiece.type === 'p' && Math.abs(move.toR - move.fromR) === 2 && Math.random() < 0.6) {
+            this.showSpeech('p', CHARACTERS.p.firstMoveLines[0]);
+          } else if (childMove && this.mode === 'bot' && Math.random() < 0.18) {
+            this.showSpeech('o', pickRandom(COACH.encouragement));
+          } else if (Math.random() < 0.45) {
+            this.showSpeech(snap.originalType || movingPiece.type, pickRandom(mover.moveLines));
+          }
+
+          this.updateUI();
+
+          // Check game status
+          const status = this.engine.getGameStatus();
+          if (status === 'checkmate') {
+            SoundEngine.play('fanfare');
+            const winner = this.engine.turn === 'w' ? 'Dark Team' : 'Light Team';
+            if (this.mode === 'bot' && this.engine.turn === 'w') {
+              // The child lost to the bot: no fail screen, just a warm "good game"
+              this.showGameOver('🤝', 'Good game!', "The Bot got the crown this time. Every game makes your chess brain stronger. Shall we play again?");
+              this.showSpeech('o', pickRandom(COACH.loss));
+            } else if (this.mode === 'bot') {
+              this.showGameOver('🏆', 'Checkmate! You did it!', "You trapped the Bot's King. Brilliant planning!");
+              this.showSpeech('o', pickRandom(COACH.win));
+            } else {
+              this.showGameOver('🏆', 'Checkmate!', `Well played, ${winner}! And well played to both of you.`);
+              this.showSpeech('k', pickRandom(CHARACTERS.k.checkmateLines));
+            }
+            this.isBusy = false;
+            return;
+          } else if (status === 'stalemate') {
+            SoundEngine.play('sparkle');
+            this.showGameOver('🤝', 'Stalemate: a draw!', "The king isn't in check, but there's no safe move left. Neither side wins.");
+            this.showSpeech('o', pickRandom(COACH.draw));
+            this.isBusy = false;
+            return;
+          } else if (status === 'check') {
+            SoundEngine.play('check');
+            const childInCheck = this.mode !== 'bot' || this.engine.turn === 'w';
+            this.showSpeech('o', childInCheck ? pickRandom(COACH.check) : "Check! You are attacking the Bot's King. Nice spotting!");
+          }
+
+          this.isBusy = false;
+
+          if (this.mode === '2p' && this.settings.turnBoard) {
+            setTimeout(() => Scene3D.faceSide(this.engine.turn), 500);
+          }
+
+          // Trigger Bot turn if in Bot mode
+          if (this.mode === 'bot' && this.engine.turn === 'b') {
+            this.isBusy = true;
+            setTimeout(() => {
+              const botMove = this.engine.getBestMove(this.botLevel);
+              if (botMove) {
+                this.executeMove(botMove, 'q');
+              } else {
+                this.isBusy = false;
+              }
+            }, 650);
+          }
+        });
+      },
+
+      undoMove() {
+        if (this.isBusy || this.mode === 'academy') return;
+        SoundEngine.play('click');
+        if (this.engine.history.length === 0) return;
+
+        // In Bot mode, undo both Bot's move and Player's move
+        if (this.mode === 'bot' && this.engine.turn === 'w' && this.engine.history.length >= 2) {
+          this.engine.undoMove();
+          this.engine.undoMove();
+        } else {
+          this.engine.undoMove();
+        }
+
+        this.selected = null;
+        this.legalMoves = [];
+        Scene3D.selectedPieceId = null;
+        Scene3D.clearHighlights();
+        Scene3D.syncBoard(this.engine);
+        if (this.mode === '2p' && this.settings.turnBoard) Scene3D.faceSide(this.engine.turn);
+        this.updateUI();
+        this.showSpeech('p', "Time travel! Let's try a different move!");
+      },
+
+      showCoachHint() {
+        if (this.isBusy) return;
+        SoundEngine.play('sparkle');
+
+        if (this.mode === 'academy') {
+          const puz = ACADEMY_PUZZLES[this.academyIndex];
+          const p = puz.pieces[0];
+          Scene3D.showHighlights(null, [], { fromR: p.r, fromC: p.c, toR: puz.star.r, toC: puz.star.c });
+          Scene3D.showRoute(this.academyRoute(puz));
+          this.showSpeech('o', `${CHARACTERS[puz.piece].lesson.clue} Follow the dots to the Star.`);
+          return;
+        }
+
+        const best = this.engine.getBestMove('clever');
+        if (!best) return;
+        const piece = this.engine.board[best.fromR][best.fromC];
+        const target = this.engine.board[best.toR][best.toC];
+        Scene3D.showHighlights(null, [], best);
+
+        let reason = `Coach Hint: Try moving ${CHARACTERS[piece.type].name} to the golden ring!`;
+        if (target) {
+          reason = `Coach Hint: ${CHARACTERS[piece.type].name} can capture ${CHARACTERS[target.type].name}! Go for it!`;
+        } else if (best.castling) {
+          reason = `Coach Hint: Castling tucks King Crumble safely behind his pawns!`;
+        }
+        this.showSpeech(piece.type, reason);
+      },
+
+      updateUI() {
+        const isWhite = this.engine.turn === 'w';
+        const turnText = document.getElementById('turn-text');
+        const turnDot = document.getElementById('turn-dot');
+        const checkBadge = document.getElementById('check-badge');
+
+        turnText.textContent = isWhite ? (this.mode === 'bot' ? "Your turn!" : "Light Team's turn!") : (this.mode === 'bot' ? "Bot is thinking..." : "Dark Team's turn!");
+        turnDot.className = isWhite
+          ? "w-4 h-4 rounded-full bg-amber-300 border-2 border-slate-800 inline-block"
+          : "w-4 h-4 rounded-full bg-indigo-500 border-2 border-slate-800 inline-block";
+
+        checkBadge.classList.toggle('hidden', !this.engine.isInCheck(this.engine.turn));
+
+        // Update Captured Trays
+        document.getElementById('captured-black').innerHTML = this.engine.captured.b.map(t => `<span>${CHARACTERS[t].emoji}</span>`).join('');
+        document.getElementById('captured-white').innerHTML = this.engine.captured.w.map(t => `<span>${CHARACTERS[t].emoji}</span>`).join('');
+      },
+
+      showSpeech(pieceType, text) {
+        const char = CHARACTERS[pieceType] || CHARACTERS.k;
+        const container = document.getElementById('speech-container');
+        document.getElementById('speech-art').src = char.art;
+        document.getElementById('speech-art').alt = char.name;
+        document.getElementById('speech-name').textContent = char.name;
+        document.getElementById('speech-text').textContent = `"${text}"`;
+
+        container.classList.remove('hidden');
+        SoundEngine.speak(text, pieceType);
+
+        clearTimeout(this.speechTimeout);
+        this.speechTimeout = setTimeout(() => {
+          container.classList.add('hidden');
+        }, 5200);
+      },
+
+      showGameOver(emoji, title, desc) {
+        document.getElementById('gameover-emoji').textContent = emoji;
+        document.getElementById('gameover-title').textContent = title;
+        document.getElementById('gameover-desc').textContent = desc;
+        document.getElementById('gameover-modal').classList.remove('hidden');
+      },
+
+      closeGameOverAndReset() {
+        document.getElementById('gameover-modal').classList.add('hidden');
+        this.resetGame();
+      },
+
+      toggleVoice() {
+        SoundEngine.voiceEnabled = !SoundEngine.voiceEnabled;
+        this.settings.voice = SoundEngine.voiceEnabled;
+        this.saveSettings();
+        this.applySettingsToUI();
+        if (!SoundEngine.voiceEnabled && 'speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+        }
+      },
+
+      toggleSfx() {
+        SoundEngine.sfxEnabled = !SoundEngine.sfxEnabled;
+        this.settings.sfx = SoundEngine.sfxEnabled;
+        this.saveSettings();
+        this.applySettingsToUI();
+      },
+
+      toggleMeetDrawer() {
+        SoundEngine.play('click');
+        const drawer = document.getElementById('meet-drawer');
+        drawer.classList.toggle('translate-x-full');
+      },
+
+      populateMeetDrawer() {
+        const list = document.getElementById('meet-list');
+        const order = ['k', 'q', 'r', 'b', 'n', 'p'];
+        list.innerHTML = order.map(type => {
+          const c = CHARACTERS[type];
+          const gridHtml = c.diagram.map(cell => {
+            if (cell === 2) return `<div class="w-4 h-4 rounded-sm bg-amber-400 flex items-center justify-center text-[10px]">★</div>`;
+            if (cell === 1) return `<div class="w-4 h-4 rounded-sm bg-emerald-400"></div>`;
+            if (cell === 3) return `<div class="w-4 h-4 rounded-sm bg-rose-400"></div>`;
+            return `<div class="w-4 h-4 rounded-sm bg-slate-100"></div>`;
+          }).join('');
+
+          return `
+            <div onclick="GameApp.showSpeech('${type}', '${c.catchphrase.replace(/'/g, "\\'")}')" class="cursor-pointer bg-slate-50 hover:bg-amber-50 border-2 border-slate-200 hover:border-amber-300 rounded-2xl p-3 transition flex gap-3 items-center">
+              <img src="${c.art}" alt="" class="w-14 h-20 object-contain shrink-0 rounded-lg bg-white" />
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-fun font-bold text-slate-800 text-sm">${c.name}</span>
+                  <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${c.colorBadge}">${c.role}</span>
+                </div>
+                <p class="text-xs text-slate-600 font-semibold mt-0.5">${c.rule}</p>
+                <p class="text-[11px] italic text-indigo-600 font-bold mt-1">"${c.catchphrase}"</p>
+              </div>
+              <div class="grid grid-cols-5 gap-0.5 shrink-0 p-1 bg-white rounded-lg border border-slate-200">
+                ${gridHtml}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    };
+
+    // Inline onclick="" handlers need these on window (this script is a module)
+    window.GameApp = GameApp;
+    window.Scene3D = Scene3D;
+
+    GameApp.init();
+
+    // Keep working offline after the first visit
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>
